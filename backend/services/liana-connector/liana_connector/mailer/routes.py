@@ -213,9 +213,14 @@ def _make(db, user, survey, survey_id, body, found, eligible, emails, lists, at)
         if not repo.finish_send_list(conn, row["id"], list_id):
             # Forgotten while it was being made (it looked stopped): the contacts are on
             # the list in LianaMailer now, so record them as asked again.
+            # Under the organisation's lock, like any reservation. Contacts another send
+            # list took meanwhile stay counted there, so `invited` can be lower than
+            # the list in LianaMailer; nobody is left uncounted.
             log.warning("Send list %s was forgotten while it was made: restored", row["id"])
+            repo.lock_sending(conn, user.tenant_id)
             row = repo.add_send_list(conn, user.tenant_id, survey_id, user.user_id, fields)
             repo.reserve(conn, user.tenant_id, survey_id, row["id"], reserved)
+            # Just inserted in this transaction, so it is there to mark ready.
             repo.finish_send_list(conn, row["id"], list_id)
         return repo.send_list(conn, row["id"])
 
