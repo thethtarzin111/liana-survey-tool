@@ -303,6 +303,8 @@ def retry_event(
 
 
 #: Members sent by one press of "Send to LianaAutomation"; the rest wait for the next.
+#: Each takes 2-3 short transactions and a LianaMailer lookup (cached for a day): if
+#: the real lookup is slow, lower this or move sending to the worker.
 SEGMENT_BATCH = 200
 
 
@@ -351,9 +353,17 @@ def send_segment(
                 "skipped" if reason else "pending",
                 reason,
             )
+        # The claim is committed before the send. If the process dies in between, the
+        # event stays pending in the sync log with the member claimed: it is sent from
+        # there (Retry), not by the next Send, so nothing is lost or sent twice.
         if event is None:  # another press is sending this member
             continue
         if reason:
+            # Claimed with a skipped event and never sent by Send again, as elsewhere
+            # in the sync log. The only reasons here are lasting ones: the contact id
+            # is not a LianaMailer id. (A contact LianaMailer doesn't know is skipped
+            # by _send the same way.) A missing address can't happen: members are
+            # identified by contact id, and LianaMailer gives the address.
             counts["skipped"] += 1
             continue
         # A failed member keeps its event: it is retried from the sync log (Retry),

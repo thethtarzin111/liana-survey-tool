@@ -115,6 +115,19 @@ decision (see `docs/gdpr.md`).
    - **Delete** removes the segment here; what was sent stays in LianaAutomation
      and in the sync log.
 
+How sending behaves:
+- Each press sends at most 200 new members; the rest wait for the next press.
+- A member is claimed (with its event in the sync log) before it is sent. If the
+  connector stops in between, the event stays pending in the sync log and is sent
+  from there with Retry, not by the next Send: nothing is lost or sent twice.
+- A member that can't be sent (the contact id is not a LianaMailer id, or LianaMailer
+  doesn't know the contact) gets a skipped event, as elsewhere in the sync log, and
+  is not sent again. These reasons don't fix themselves; a missing address can't
+  happen, since LianaMailer gives it.
+- Each member takes two or three short transactions plus a LianaMailer lookup (cached
+  for a day). If the real lookup is slow, 200 members could approach a gateway
+  timeout: lower `SEGMENT_BATCH` or move sending to the worker.
+
 A reader who no longer matches leaves the list if they were not sent yet. A reader
 who was sent stays, because LianaAutomation already has them. The card counts them
 apart ("sent earlier, no longer meet it"), so "meet the rule now" is always the
