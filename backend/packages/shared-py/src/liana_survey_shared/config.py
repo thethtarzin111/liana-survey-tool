@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     insights_grouper: str = "mock"
     # mock only for now: which LLM to use is still Liana's decision (docs/gdpr.md).
     insights_writer: str = "mock"
+    # AI segment builder (Results tab): names and describes the suggested segments.
+    # mock only for now, like insights_writer. Who is in a segment is always code.
+    segments_writer: str = "mock"
 
 
 @lru_cache

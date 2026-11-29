@@ -23,6 +23,7 @@ from .schemas import (
     CredentialsIn,
     IntegrationsStatus,
     NewChannel,
+    SegmentSendResult,
     SyncEvent,
     TestEventIn,
 )
@@ -299,6 +300,76 @@ def retry_event(
     if event is None:
         raise HTTPException(409, "This event is already being sent.")
     return _send(event, row, client, db, directory)
+
+
+#: Members sent by one press of "Send to LianaAutomation"; the rest wait for the next.
+SEGMENT_BATCH = 200
+
+
+@router.post("/liana-automation/segments/{segment_id}/send", response_model=SegmentSendResult)
+def send_segment(
+    segment_id: UUID,
+    db: TenantDB = Depends(tenant_db),
+    user: CurrentUser = Depends(current_user),
+    build=Depends(client_factory),
+    directory=Depends(contact_directory),
+) -> dict:
+    """Send an audience segment's new members (Results -> Segment builder) to
+    LianaAutomation: one survey_segment event per reader, with the email address
+    looked up in LianaMailer, each in the sync log. Members sent before are not sent
+    again. Sending stops when the connection breaks; the rest wait for the next press."""
+    with db() as conn:
+        segment = repo.audience_segment(conn, segment_id)
+    if segment is None:
+        raise HTTPException(404, "Segment not found")
+    row, client = _sender(db, build)
+    if domain.not_ready(row):
+        raise HTTPException(
+            409, "LianaAutomation is not connected. Test the connection on the Integrations page."
+        )
+    from ..adapters.lianamailer.directory import NotSetUp
+
+    if isinstance(directory, NotSetUp):
+        # Every member is a LianaMailer contact id: without the lookup none could be sent.
+        raise HTTPException(
+            409,
+            "Contact lookup (the LianaMailer API) is not set up on the server, so "
+            "LianaAutomation can't be told who the readers are.",
+        )
+    with db() as conn:
+        waiting = repo.unsent_members(conn, segment_id, SEGMENT_BATCH)
+    counts = {"sent": 0, "skipped": 0, "failed": 0}
+    for member in waiting:
+        payload, reason = domain.segment_event(member["contact_ref"], segment)
+        with db() as conn:
+            event = repo.add_event(
+                conn,
+                user.tenant_id,
+                domain.SEGMENT_VERB,
+                payload,
+                test=False,
+                segment_id=segment_id,
+                status="skipped" if reason else "pending",
+                error=reason,
+            )
+            if not repo.claim_member(conn, segment_id, member["response_id"], event["id"]):
+                repo.drop_event(conn, event["id"])
+                continue
+        if reason:
+            counts["skipped"] += 1
+            continue
+        result = _send(event, row, client, db, directory)
+        counts[result["status"] if result["status"] in counts else "failed"] += 1
+        if result["status"] == "failed":
+            with db() as conn:
+                broken = (repo.get(conn) or {}).get("status") != "connected"
+            if broken:
+                break
+    with db() as conn:
+        if counts["sent"]:
+            repo.segment_sent(conn, segment_id)
+        remaining = repo.count_unsent(conn, segment_id)
+    return {"segment_id": segment_id, **counts, "remaining": remaining}
 
 
 @router.delete("/liana-automation", status_code=204)

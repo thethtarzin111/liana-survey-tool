@@ -99,12 +99,70 @@ def add_event(
     payload: dict,
     test: bool,
     response_id: UUID | None = None,
+    segment_id: UUID | None = None,
+    status: str = "pending",
+    error: str | None = None,
 ) -> dict[str, Any]:
     return conn.execute(
-        f"""insert into integration_events (tenant_id, provider, verb, payload, test, response_id)
-            values (%s, %s, %s, %s, %s, %s) returning {_EVENT}""",
-        (tenant_id, PROVIDER, verb, Jsonb(payload), test, response_id),
+        f"""insert into integration_events
+              (tenant_id, provider, verb, payload, test, response_id, segment_id, status,
+               last_error)
+            values (%s, %s, %s, %s, %s, %s, %s, %s, %s) returning {_EVENT}""",
+        (tenant_id, PROVIDER, verb, Jsonb(payload), test, response_id, segment_id, status, error),
     ).fetchone()
+
+
+# --- Audience segments (Results -> Segment builder) -------------------------------
+
+
+def audience_segment(conn: psycopg.Connection, segment_id: UUID) -> dict[str, Any] | None:
+    """A saved segment with its survey's title, for its events."""
+    return conn.execute(
+        """select s.id, s.key, s.name, s.survey_id, v.title as survey_title
+           from audience_segments s join surveys v on v.id = s.survey_id
+           where s.id = %s""",
+        (segment_id,),
+    ).fetchone()
+
+
+def unsent_members(conn: psycopg.Connection, segment_id: UUID, limit: int) -> list[dict[str, Any]]:
+    """Members that have no event yet, oldest first."""
+    return conn.execute(
+        """select response_id, contact_ref from audience_segment_members
+           where segment_id = %s and event_id is null
+           order by added_at, response_id limit %s""",
+        (segment_id, limit),
+    ).fetchall()
+
+
+def count_unsent(conn: psycopg.Connection, segment_id: UUID) -> int:
+    return conn.execute(
+        """select count(*)::int as n from audience_segment_members
+           where segment_id = %s and event_id is null""",
+        (segment_id,),
+    ).fetchone()["n"]
+
+
+def claim_member(
+    conn: psycopg.Connection, segment_id: UUID, response_id: UUID, event_id: UUID
+) -> bool:
+    """Give the member its event. False when another request got it first (a double
+    click), so each member is sent once."""
+    row = conn.execute(
+        """update audience_segment_members set event_id = %s
+           where segment_id = %s and response_id = %s and event_id is null
+           returning response_id""",
+        (event_id, segment_id, response_id),
+    ).fetchone()
+    return row is not None
+
+
+def drop_event(conn: psycopg.Connection, event_id: UUID) -> None:
+    conn.execute("delete from integration_events where id = %s", (event_id,))
+
+
+def segment_sent(conn: psycopg.Connection, segment_id: UUID) -> None:
+    conn.execute("update audience_segments set last_sent_at = now() where id = %s", (segment_id,))
 
 
 def event_for_request(conn: psycopg.Connection, contact_request_id: UUID) -> dict[str, Any] | None:

@@ -5,6 +5,7 @@ import { Button, ButtonLink, Card, EmptyState, Select, Tabs, icons } from '../..
 import { CommentInsightsTab } from './CommentInsightsTab';
 import { OverviewTab } from './OverviewTab';
 import { ResponsesTab, type Scale } from './ResponsesTab';
+import { SegmentBuilderTab } from './SegmentBuilderTab';
 import { SurveyPicker } from './SurveyPicker';
 import { useResultsParams } from './useResultsParams';
 import './results.css';
@@ -168,7 +169,9 @@ export function ResultsPage() {
             ) : null}
           </div>
         }
-        onChange={(id) => set({ tab: id === 'responses' || id === 'insights' ? id : 'overview' })}
+        onChange={(id) =>
+          set({ tab: id === 'responses' || id === 'insights' || id === 'segments' ? id : 'overview' })
+        }
         tabs={[
           { id: 'overview', label: 'Overview' },
           {
@@ -180,10 +183,13 @@ export function ResultsPage() {
             ),
           },
           ...(insights ? [{ id: 'insights', label: 'Comment insights' }] : []),
+          { id: 'segments', label: 'Segment builder' },
         ]}
       >
         {shown === 'responses' ? (
           <ResponsesTab surveyId={chosen.id} segment={segment} scale={scaleOf(overview)} />
+        ) : shown === 'segments' ? (
+          <SegmentBuilderTab key={chosen.id} surveyId={chosen.id} onReadAll={() => set({ tab: 'responses' })} />
         ) : shown === 'insights' ? (
           <CommentInsightsTab
             key={chosen.id}

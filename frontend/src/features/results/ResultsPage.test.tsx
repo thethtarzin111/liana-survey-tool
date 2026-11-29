@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import type { SurveyListItem, SurveyOverview } from '../../api/client';
+import { ToastProvider } from '../../components/ui';
 import { ResultsPage } from './ResultsPage';
 
 function listItem(id: string, title: string, overrides: Partial<SurveyListItem> = {}): SurveyListItem {
@@ -419,4 +420,22 @@ test('Comment insights tab shows only for surveys that ask for comments', async 
 test('a Comment insights link for a survey without comments opens the overview', async () => {
   renderPage('/results?survey=nps-1&tab=insights');
   expect(await screen.findByRole('tab', { name: /Overview/ })).toHaveAttribute('aria-selected', 'true');
+});
+
+test('the Segment builder tab is in the URL for every survey', async () => {
+  render(
+    <MemoryRouter initialEntries={['/results?survey=nps-1']}>
+      <Location />
+      <ToastProvider>
+        <ResultsPage />
+      </ToastProvider>
+    </MemoryRouter>,
+  );
+  fireEvent.click(await screen.findByRole('tab', { name: 'Segment builder' }));
+  expect(location()).toBe('/results?survey=nps-1&tab=segments');
+  // The mock server has no segment builder: the tab says so and offers a retry.
+  expect(await screen.findByText('We couldn’t load the segment builder.')).toBeInTheDocument();
+  expect(
+    fetchMock.mock.calls.some(([input]) => String(input) === '/api/v1/results/nps-1/segment-builder'),
+  ).toBe(true);
 });

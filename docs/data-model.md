@@ -14,6 +14,8 @@ and are visible to everyone.
 | `answers` | One answer to one question | number, text or choices |
 | `contact_requests` | "Contact me" requests | status `new/contacted/done`; one per response (unique `response_id`), made by the worker when a reader ticks "Contact me"; `contact_ref` is null for a request from the public page (the address is on the response) |
 | `lianamailer_contacts` | LianaMailer contact id → email address | Looked up by the connector before it sends an event to LianaAutomation; kept one day, then deleted |
+| `audience_segments` | A saved segment of a survey's newsletter readers (Results → Segment builder) | `key` (the tag LianaAutomation filters on, unique per organisation, never changes); `name`, `description`, `suggested_action`; `rule` (`answer_group`, `reason`, `theme`, `contact_requested`: all given must match); `source` (ai/manual); `members_updated_at`, `last_sent_at`. See `docs/segment-builder.md` |
+| `audience_segment_members` | Who is in a segment | `response_id`, `contact_ref` (LianaMailer contact id; never an email address); `event_id` (its `survey_segment` event in the sync log, once sent: a member is sent once). Members not sent yet leave when they no longer match |
 | `survey_aggregates` | Totals kept by the worker | response count, score distribution |
 | `survey_links` | Public link token → survey and organisation | Lets the respondent service find a survey's tenant without a login, then read it with row-level security; anyone may look a token up, only the survey's own organisation may add one |
 | `survey_logos` | One survey's logo | PNG/JPEG/SVG/WebP up to 1 MB as `bytea` (no file storage needed for the demo); checked in `surveys/branding.py` |

@@ -78,3 +78,17 @@ class SyncEvent(BaseModel):
     liana_response: str | None = None
     created_at: datetime
     sent_at: datetime | None
+
+
+class SegmentSendResult(BaseModel):
+    """What one "Send to LianaAutomation" of an audience segment did."""
+
+    segment_id: UUID
+    sent: int
+    #: Deliberately not sent, e.g. LianaMailer does not know the contact.
+    skipped: int
+    #: Failed now; they are in the sync log with Retry.
+    failed: int
+    #: Members still waiting: more than one send handles, or sending stopped because
+    #: the connection broke.
+    remaining: int
