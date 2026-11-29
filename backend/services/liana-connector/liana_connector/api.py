@@ -14,6 +14,7 @@ from liana_survey_shared.web.health import health_router
 
 from .automation import secrets
 from .automation.routes import router
+from .mailer.routes import router as mailer_router
 
 
 @asynccontextmanager
@@ -28,3 +29,4 @@ app = FastAPI(title="LianaSurvey Liana Connector", version="0.1.0", lifespan=lif
 
 app.include_router(health_router(needs_database=True))
 app.include_router(router)
+app.include_router(mailer_router)
