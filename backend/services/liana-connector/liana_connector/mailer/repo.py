@@ -17,7 +17,7 @@ _SEND_LIST = f"""l.id, l.survey_id, l.source_list_id, l.source_list_name, l.list
          || 'newsletter was not sent to it, forget it here.'
     else l.last_error end as last_error,
   l.created_at,
-  (select count(*) from survey_invitations i join responses r
+  (select count(distinct i.contact_ref) from survey_invitations i join responses r
      on r.survey_id = i.survey_id and r.contact_ref = i.contact_ref
    where i.send_list_id = l.id)::int as answered"""
 
@@ -115,12 +115,14 @@ def reserve(
     return reserved
 
 
-def finish_send_list(conn: psycopg.Connection, send_list_id: UUID, list_id: int) -> None:
-    conn.execute(
+def finish_send_list(conn: psycopg.Connection, send_list_id: UUID, list_id: int) -> bool:
+    """Mark the send list ready; False if it was forgotten while it was being made."""
+    row = conn.execute(
         """update lianamailer_send_lists set status = 'ready', list_id = %s, last_error = null
-           where id = %s""",
+           where id = %s returning id""",
         (list_id, send_list_id),
-    )
+    ).fetchone()
+    return row is not None
 
 
 def release(conn: psycopg.Connection, send_list_id: UUID, list_id: int | None, error: str) -> None:
@@ -152,7 +154,8 @@ def send_lists(conn: psycopg.Connection, survey_id: UUID) -> list[dict[str, Any]
 def delete_send_list(conn: psycopg.Connection, send_list_id: UUID) -> str:
     """Forget a send list that was not sent: its contacts are no longer counted as
     asked (their invitations go with it). The list in LianaMailer stays. A list with
-    answers was sent, so it is kept. Returns "deleted", "answered" or "missing"."""
+    answers was sent, so it is kept, and so is one still being made. Returns
+    "deleted", "answered", "making" or "missing"."""
     row = conn.execute(
         f"select {_SEND_LIST} from lianamailer_send_lists l where l.id = %s for update of l",
         (send_list_id,),
@@ -161,5 +164,7 @@ def delete_send_list(conn: psycopg.Connection, send_list_id: UUID) -> str:
         return "missing"
     if row["answered"]:
         return "answered"
+    if row["status"] == "filling":  # not stale yet: shown as "failed" once it is
+        return "making"
     conn.execute("delete from lianamailer_send_lists where id = %s", (send_list_id,))
     return "deleted"

@@ -83,6 +83,13 @@ test('a send list with answers was sent, so it cannot be forgotten', async () =>
   expect(screen.queryByRole('button', { name: 'Not sent? Forget it' })).toBeNull();
 });
 
+test('a send list being made cannot be forgotten yet', async () => {
+  sent = [sendList({ answered: 0, invited: 25, status: 'filling' })];
+  renderCard();
+  expect(await screen.findByText('Being made')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Not sent? Forget it' })).toBeNull();
+});
+
 test('a send list that was not sent can be forgotten', async () => {
   sent = [sendList({ answered: 0 })];
   renderCard();

@@ -195,16 +195,28 @@ def _make(db, user, survey, survey_id, body, found, eligible, emails, lists, at)
         lists.add_to_list(list_id, [emails[c] for c in reserved])
     except Exception as error:
         known = isinstance(error, DirectoryNotSetUp | DirectoryUnavailable)
-        if not known:
+        # Logged before the release, so a database error there can't hide it. The
+        # messages hold no addresses.
+        if known:
+            log.warning("Making LianaMailer send list %s failed: %s", row["id"], error)
+        else:
             log.exception("Making LianaMailer send list %s failed", row["id"])
         message = str(error) if known else "Something went wrong while the list was made."
+        if list_id is not None:
+            message += f" Delete the list “{fields['name']}” in LianaMailer: it may be half full."
         # If this fails too, the list stays "filling" and shows as not finished later,
         # with its contacts still counted as asked: never sent twice.
         with db() as conn:
             repo.release(conn, row["id"], list_id, message)
         raise HTTPException(502, f"{message} The send list was not finished.") from None
     with db() as conn:
-        repo.finish_send_list(conn, row["id"], list_id)
+        if not repo.finish_send_list(conn, row["id"], list_id):
+            # Forgotten while it was being made (it looked stopped): the contacts are on
+            # the list in LianaMailer now, so record them as asked again.
+            log.warning("Send list %s was forgotten while it was made: restored", row["id"])
+            row = repo.add_send_list(conn, user.tenant_id, survey_id, user.user_id, fields)
+            repo.reserve(conn, user.tenant_id, survey_id, row["id"], reserved)
+            repo.finish_send_list(conn, row["id"], list_id)
         return repo.send_list(conn, row["id"])
 
 
@@ -229,6 +241,8 @@ def forget_send_list(send_list_id: UUID, db: TenantDB = Depends(tenant_db)) -> R
         raise HTTPException(
             409, "Contacts on this list have answered, so it was sent: it can't be forgotten."
         )
+    if result == "making":
+        raise HTTPException(409, "This send list is still being made. Try again in a moment.")
     return Response(status_code=204)
 
 

@@ -214,6 +214,7 @@ def test_a_failure_in_lianamailer_leaves_nobody_counted_as_asked(api, mailer):
     (row,) = api.get(f"{URL}/surveys/{a}/send-lists").json()
     assert (row["status"], row["invited"]) == ("failed", 0)
     assert "503" in row["last_error"]
+    assert "Delete the list" in row["last_error"]  # it may be half full in LianaMailer
     check = api.post(f"{URL}/surveys/{a}/audience", json={"list_id": MEMBERS}).json()
     assert check["eligible"] == 40
 
@@ -284,3 +285,50 @@ def test_a_send_list_that_stopped_half_way_shows_as_not_finished(api, mailer):
     # Its contacts may be on the list in LianaMailer: they still count as asked.
     check = api.post(f"{URL}/surveys/{a}/audience", json={"list_id": MEMBERS}).json()
     assert check["eligible"] == 0
+
+
+def _list_id(survey_id):
+    with tenant_connection(DEMO_TENANT) as conn:
+        return conn.execute(
+            "select id from lianamailer_send_lists where survey_id = %s", (survey_id,)
+        ).fetchone()[0]
+
+
+def test_a_send_list_being_made_cant_be_forgotten(api, mailer):
+    a = _survey("A")
+    tried = []
+
+    def add_to_list(list_id, emails):
+        tried.append(api.delete(f"{URL}/send-lists/{_list_id(a)}"))  # from a second tab
+        mailer._made[list_id]["emails"] += emails
+
+    mailer.add_to_list = add_to_list
+    made = api.post(f"{URL}/surveys/{a}/send-lists", json={"list_id": MEMBERS})
+    assert tried[0].status_code == 409 and "being made" in tried[0].json()["detail"]
+    assert made.status_code == 201 and made.json()["invited"] == 40
+
+
+def test_a_slow_list_forgotten_as_stopped_is_restored_when_it_finishes(api, mailer):
+    a = _survey("A")
+
+    def slow(list_id, emails):
+        with tenant_connection(DEMO_TENANT) as conn:
+            conn.execute("update lianamailer_send_lists set created_at = now() - interval '1 hour'")
+        assert api.delete(f"{URL}/send-lists/{_list_id(a)}").status_code == 204
+        mailer._made[list_id]["emails"] += emails
+
+    mailer.add_to_list = slow
+    made = api.post(f"{URL}/surveys/{a}/send-lists", json={"list_id": MEMBERS})
+    assert made.status_code == 201, made.text
+    assert (made.json()["status"], made.json()["invited"]) == ("ready", 40)
+    check = api.post(f"{URL}/surveys/{a}/audience", json={"list_id": MEMBERS}).json()
+    assert check["eligible"] == 0  # still never sent twice
+
+
+def test_answers_count_once_per_contact(api, mailer):
+    a = _survey("A")
+    api.post(f"{URL}/surveys/{a}/send-lists", json={"list_id": MEMBERS})
+    _answer(a, "10001")
+    _answer(a, "10001")
+    (listed,) = api.get(f"{URL}/surveys/{a}/send-lists").json()
+    assert listed["answered"] == 1

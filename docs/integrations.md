@@ -39,7 +39,7 @@ decides who is on the list and keeps the history:
 5. The card lists the survey's send lists: asked, answered, left out. **Not sent?
    Forget it** removes a send list that was never used, so its contacts count as not
    asked again (the list in LianaMailer stays). A list with answers was sent, so it
-   can't be forgotten.
+   can't be forgotten, and neither can one still being made.
 
 On the Integrations page, the LianaMailer card has the rest period and **Find a
 contact's surveys**: an email address (looked up with `getRecipientByEmail`, not
@@ -55,7 +55,13 @@ until when the rest period keeps them off new send lists.
   the send list is kept as "not finished" with the error, and nobody on it is
   counted as asked. If the connector stops half way, the list shows as not finished
   after 15 minutes but its contacts stay counted as asked, since they may be on the
-  list in LianaMailer: forget it if the newsletter was not sent.
+  list in LianaMailer: forget it if the newsletter was not sent. If it was only slow
+  and finishes after being forgotten, its contacts are recorded as asked again.
+- A list that failed half way may be partly filled in LianaMailer: the error says to
+  delete it there.
+- Making a large list holds one connector worker thread for 20 s or more, and other
+  LianaMailer calls queue behind it on the shared throttle. Fine for now; move it to
+  a background job together with lists over 10000 contacts.
 - Looking up an address: only a refusal from LianaMailer means "no such contact"; an
   outage or rate limit is shown as an error.
 - The history only knows what went through the survey tool: a snippet pasted into a

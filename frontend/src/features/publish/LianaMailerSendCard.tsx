@@ -187,6 +187,7 @@ export function LianaMailerSendCard({ surveyId }: { surveyId: string }) {
                 <div className="mailer-send-list-head">
                   <strong>{s.list_name}</strong>
                   {s.status === 'failed' ? <Badge tone="negative">Not finished</Badge> : null}
+                  {s.status === 'filling' ? <Badge>Being made</Badge> : null}
                 </div>
                 <span className="mailer-send-meta">
                   {day(s.created_at)} · {count(s.invited, 'contact', 'contacts')} asked · {s.answered} answered
@@ -196,7 +197,7 @@ export function LianaMailerSendCard({ surveyId }: { surveyId: string }) {
                   {s.no_email ? ` · ${s.no_email} without an email address` : ''}
                 </span>
                 {s.last_error ? <span className="mailer-send-error">{s.last_error}</span> : null}
-                {s.answered === 0 ? (
+                {s.answered === 0 && s.status !== 'filling' ? (
                   <div>
                     <Button size="sm" variant="ghost" onClick={() => setForgetting(s)}>
                       Not sent? Forget it

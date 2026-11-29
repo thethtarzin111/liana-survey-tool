@@ -762,13 +762,14 @@ paths:
       summary: Forget a send list that was not sent
       description: >-
         Its contacts no longer count as asked for the survey. The list in LianaMailer stays.
-        A list whose contacts have answered was sent and can't be forgotten.
+        A list whose contacts have answered was sent and can't be forgotten, nor can one that
+        is still being made.
       parameters:
         - { name: send_list_id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '204': { description: Forgotten }
         '404': { description: Send list not found }
-        '409': { description: Contacts on the list have answered, so it was sent }
+        '409': { description: 'Contacts on the list have answered (so it was sent), or it is still being made' }
   /api/v1/integrations/lianamailer/contact-history:
     post:
       tags: [integrations]
