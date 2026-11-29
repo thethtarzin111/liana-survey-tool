@@ -177,6 +177,36 @@ begin
   delete from lianamailer_contacts where contact_id = 'rls-check';
   perform set_config('app.tenant_id', '00000000-0000-4000-8000-0000000000ff', true);
 
+  -- 3h. Audience segments (AI segment builder) and their members are isolated.
+  perform set_config('app.tenant_id', '00000000-0000-4000-8000-000000000001', true);
+  insert into responses (id, tenant_id, survey_id, link_token_hash, contact_ref)
+  values ('00000000-0000-4000-8000-0000000003a1', '00000000-0000-4000-8000-000000000001',
+          '00000000-0000-4000-8000-000000000201', 'rls-segment-check', '1001');
+  insert into audience_segments (id, tenant_id, survey_id, key, name, rule)
+  values ('00000000-0000-4000-8000-0000000003a2', '00000000-0000-4000-8000-000000000001',
+          '00000000-0000-4000-8000-000000000201', 'rls-check', 'RLS check',
+          '{"answer_group": "detractors"}');
+  insert into audience_segment_members (segment_id, tenant_id, response_id, contact_ref)
+  values ('00000000-0000-4000-8000-0000000003a2', '00000000-0000-4000-8000-000000000001',
+          '00000000-0000-4000-8000-0000000003a1', '1001');
+  perform set_config('app.tenant_id', '00000000-0000-4000-8000-0000000000ff', true);
+  select count(*) into n from audience_segments;
+  if n <> 0 then raise exception 'RLS: other tenant sees % audience segments', n; end if;
+  select count(*) into n from audience_segment_members;
+  if n <> 0 then raise exception 'RLS: other tenant sees % segment members', n; end if;
+  begin
+    insert into audience_segments (tenant_id, survey_id, key, name, rule)
+    values ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000201',
+            'sneaky', 'sneaky', '{}');
+    raise exception 'RLS: an audience segment was added for another tenant';
+  exception when insufficient_privilege then
+    null; -- expected
+  end;
+  perform set_config('app.tenant_id', '00000000-0000-4000-8000-000000000001', true);
+  delete from audience_segments where id = '00000000-0000-4000-8000-0000000003a2';
+  delete from responses where id = '00000000-0000-4000-8000-0000000003a1';
+  perform set_config('app.tenant_id', '00000000-0000-4000-8000-0000000000ff', true);
+
   -- 4. Writing a row for a different tenant is refused.
   begin
     insert into surveys (tenant_id, title, type)

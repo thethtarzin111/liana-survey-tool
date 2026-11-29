@@ -1,8 +1,8 @@
 import { useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
-export type ResultsTab = 'overview' | 'responses' | 'insights';
-const TABS: ResultsTab[] = ['overview', 'responses', 'insights'];
+export type ResultsTab = 'overview' | 'responses' | 'insights' | 'segments';
+const TABS: ResultsTab[] = ['overview', 'responses', 'insights', 'segments'];
 export type ResultsChanges = Partial<{ survey: string; tab: ResultsTab; segment: string; q: string; group: string }>;
 
 /**

@@ -39,11 +39,14 @@ class Comment:
     text: str
     #: The response's answer to the survey's main scale question, if any.
     answer: int | None
+    #: The response's id, for the segment builder. Never sent to the AI steps.
+    response_id: Any = None
 
 
 def collect(rows: list[dict[str, Any]]) -> tuple[list[Comment], int]:
-    """Comments with short ids ("C1", "C2"…) from rows of {"text", "answer"}, blank ones
-    left out, and how many had personal data redacted."""
+    """Comments with short ids ("C1", "C2"…) from rows of {"text", "answer"} (and the
+    response's "id" when there is one), blank ones left out, and how many had personal
+    data redacted."""
     comments: list[Comment] = []
     redacted = 0
     for row in rows:
@@ -54,7 +57,12 @@ def collect(rows: list[dict[str, Any]]) -> tuple[list[Comment], int]:
         redacted += was_masked
         answer = row["answer"]
         comments.append(
-            Comment(f"C{len(comments) + 1}", text, int(answer) if answer is not None else None)
+            Comment(
+                f"C{len(comments) + 1}",
+                text,
+                int(answer) if answer is not None else None,
+                row.get("id"),
+            )
         )
     return comments, redacted
 
@@ -102,11 +110,21 @@ def analyse(
     writer: ThemeWriter,
 ) -> dict[str, Any]:
     """Themes of the comments with every number computed here. `kind` is the main
-    question's scale (nps, thumbs, rating) or None."""
+    question's scale (nps, thumbs, rating) or None.
+
+    `assignments` maps each comment id to its theme's label (Other for the ones that
+    fit no theme), for the segment builder; the API does not show it."""
     total = len(comments)
     run = {"grouper": None, "writer": writer.name, "llm_calls": 0}
     if total < MIN_COMMENTS:
-        return {"status": "too_few", "mode": None, "themes": [], "negative_themes": [], "run": run}
+        return {
+            "status": "too_few",
+            "mode": None,
+            "themes": [],
+            "negative_themes": [],
+            "assignments": {},
+            "run": run,
+        }
 
     if total < DIRECT_LIMIT:
         mode, labels = "direct", [0] * total
@@ -147,6 +165,7 @@ def analyse(
     # Step 7. Themes with the same name (any case) are one theme, so groups that the
     # LLM matched to the same existing theme are merged.
     themes: dict[str, dict[str, Any]] = {}
+    assignments: dict[str, str] = {}
     for comment in comments:
         draft = drafts.get(comment.comment_id, {})
         label = draft.get("theme", OTHER)
@@ -155,6 +174,7 @@ def analyse(
         )
         sentiment = sentiment_from_answer(kind, comment.answer) or draft.get("sentiment")
         theme["comments"].append(comment)
+        assignments[comment.comment_id] = theme["label"]
         theme["sentiment"][comment.comment_id] = sentiment if sentiment in SENTIMENTS else "neutral"
         theme["drafts"].append(draft)
 
@@ -219,5 +239,6 @@ def analyse(
             }
             for t in negative
         ],
+        "assignments": assignments,
         "run": run,
     }

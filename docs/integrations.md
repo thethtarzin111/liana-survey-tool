@@ -9,9 +9,40 @@ system only publishes messages to RabbitMQ.
 | "Contact me" → LianaAutomation | `ContactRequested` message (worker) → connector → LianaAutomation `POST /import` with `no_duplicates` | Through each organisation's connection (`LIANA_ADAPTER=lianaautomation`); the request is also on the response (Results → Responses) |
 | Contact id → email address | Connector → LianaMailer `POST /api/v1/getRecipient` (HMAC) | `LIANAMAILER_API_*` on the server |
 | Newsletter answers → LianaAutomation | `AnswerRecorded` message (worker) → connector → `survey_answered` event, identified by email | Through each organisation's connection; anonymous answers are listed as "Not sent" |
+| Audience segments → LianaAutomation (AI segment builder) | Results → Segment builder → "Send to LianaAutomation" → connector `POST /api/v1/integrations/liana-automation/segments/{id}/send` → one `survey_segment` event per new member, identified by email | Through each organisation's connection; see `docs/segment-builder.md` |
 | "New responses" emails to a survey's owner | `NewResponsesDigest` message (worker → connector) → `NotificationMail` port | Mock adapter (logs the email). No real mail adapter yet |
 | Send surveys through LianaMailer API | `MailDelivery` port + LianaMailer adapter | Placeholder. No LianaMailer API docs yet |
 | Save answers to contact attributes | Through LianaAutomation or LianaMailer API | Not started |
+
+## Audience segments (AI segment builder)
+
+Results → Segment builder suggests groups of newsletter readers worth their own
+follow-up (how it decides: `docs/segment-builder.md`). A saved segment's members are
+in `audience_segment_members` (contact id only). "Send to LianaAutomation" first
+updates the member list (data-analyzer), then calls the connector, which sends
+every member without an event yet:
+
+    {"identity": {"email": "<looked up in LianaMailer>"},
+     "events": [{"verb": "survey_segment",
+                 "items": {"segment_key": "member-nps-2026-unhappy-membership-fee",
+                           "segment_name": "Unhappy: Membership fee",
+                           "survey_id": "…", "survey_name": "Member NPS 2026"}}]}
+
+- Each member gets one row in the sync log (`integration_events.segment_id`) and is
+  sent once. The event is made and given to the member in one statement that locks
+  the member's row, so a second press (or a double click) sends only readers who
+  joined since. A failed member keeps its event and is retried from the sync log
+  (Retry), like answers; the next Send does not count or resend it.
+- The address is looked up as for answers and never stored. Without the LianaMailer
+  API settings, or without a tested connection and a channel, nothing is sent (409),
+  so no member is marked as tried.
+- At most 200 members per press; the answer says how many still wait. Sending stops
+  when the connection breaks.
+- In LianaAutomation the customer builds a segment on it: contacts with a
+  `survey_segment` event whose `segment_key` is the tag shown on the card. The key
+  never changes, so renaming a segment here does not break that.
+- Not built yet: telling LianaAutomation that a reader left a segment (their
+  answer changed after they were sent). They stay in the member list.
 
 ## "New responses" emails
 

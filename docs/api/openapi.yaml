@@ -668,6 +668,23 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/SyncEvent' } }
+  /api/v1/integrations/liana-automation/segments/{segment_id}/send:
+    post:
+      tags: [integrations]
+      summary: Send an audience segment's new readers to LianaAutomation
+      description: >-
+        From Results -> Segment builder. One survey_segment event per member that has not been sent
+        before (`segment_key`, `segment_name`, `survey_id`, `survey_name`; never answers or comments),
+        each in the sync log. The reader's email address is looked up in LianaMailer just before
+        sending and never stored. At most 200 members per call (`remaining` says how many wait);
+        sending stops when the connection breaks. A member whose contact id LianaMailer does not
+        know is skipped.
+      parameters:
+        - { name: segment_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: What was sent, content: { application/json: { schema: { $ref: '#/components/schemas/SegmentSendResult' } } } }
+        '404': { description: 'Segment not found, or LianaAutomation not connected' }
+        '409': { description: 'No channel chosen, connection not tested, or the LianaMailer API not set up on the server' }
   /api/v1/integrations/events/{event_id}/retry:
     post:
       tags: [integrations]
@@ -766,6 +783,103 @@ paths:
         '400': { description: 'Segment not available: unknown, or too small to show' }
         '404': { description: Survey not found }
         '422': { description: survey_id is not a UUID }
+  /api/v1/results/{survey_id}/segment-builder:
+    get:
+      tags: [results]
+      summary: Segments worth making for one survey (AI segment builder)
+      description: >-
+        Candidates are every answer group of the main question, each with one reason or one comment
+        theme (from Comment insights), and "asked to be contacted". Only newsletter readers count:
+        anonymous answers are never in a segment. A candidate is left out with fewer than
+        `min_members` readers, or as an answer group's narrower version with under `min_share` % of
+        that group; the rest are ranked (contact requests, then unhappy, happy and in-between
+        readers; narrower ones a little higher) and picked best first, skipping ones with 80 % or
+        more of the same readers, up to `max_segments`. The counts say why the others were left out.
+        The writer (an LLM, or the mock) only words each segment from its conditions and counts;
+        who is in it is computed in code.
+      parameters:
+        - { name: survey_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The suggestions, content: { application/json: { schema: { $ref: '#/components/schemas/SegmentSuggestions' } } } }
+        '404': { description: Survey not found }
+  /api/v1/results/{survey_id}/audience-segments:
+    get:
+      tags: [results]
+      summary: The survey's saved audience segments
+      parameters:
+        - { name: survey_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Oldest first, with member and sending counts
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AudienceSegment' } }
+        '404': { description: Survey not found }
+    post:
+      tags: [results]
+      summary: Save a segment and fill its member list
+      description: >-
+        The rule is checked against the survey (its answer groups and reasons). The key, the tag
+        LianaAutomation filters on, is made from the survey title and the name, unique in the
+        organisation, and never changes.
+      parameters:
+        - { name: survey_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewAudienceSegment' }
+      responses:
+        '201': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/AudienceSegment' } } } }
+        '404': { description: Survey not found }
+        '409': { description: A segment with the same rule is saved already }
+        '422': { description: The rule does not fit the survey, or no name }
+  /api/v1/results/{survey_id}/audience-segments/{segment_id}:
+    patch:
+      tags: [results]
+      summary: Rename a segment or change its texts
+      description: The key and the rule stay, so a segment built on the key in LianaAutomation keeps working.
+      parameters:
+        - { name: survey_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: segment_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                description: { type: string, maxLength: 300 }
+                suggested_action: { type: string, maxLength: 300 }
+      responses:
+        '200': { description: Changed, content: { application/json: { schema: { $ref: '#/components/schemas/AudienceSegment' } } } }
+        '404': { description: Segment not found }
+    delete:
+      tags: [results]
+      summary: Delete a segment and its member list
+      description: What was sent stays in LianaAutomation and in the sync log.
+      parameters:
+        - { name: survey_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: segment_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Deleted }
+        '404': { description: Segment not found }
+  /api/v1/results/{survey_id}/audience-segments/{segment_id}/refresh:
+    post:
+      tags: [results]
+      summary: Match the member list to the latest answers
+      description: >-
+        New readers who match the rule join and wait to be sent. Readers who no longer match leave,
+        unless they were sent already (LianaAutomation has them): those are counted as
+        `sent_earlier`, not as `members`.
+      parameters:
+        - { name: survey_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: segment_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/AudienceSegment' } } } }
+        '404': { description: Segment not found }
+        '409': { description: The rule no longer fits the survey (e.g. a reason was removed) }
   /api/v1/results/{survey_id}/responses:
     get:
       tags: [results]
@@ -1189,6 +1303,91 @@ components:
       properties:
         id: { type: string }
         name: { type: string }
+    SegmentRule:
+      type: object
+      description: Every condition given must match; at least one.
+      properties:
+        answer_group: { type: string, description: 'An answer group of the main question: detractors, passives, promoters (NPS); not-for-me, good, loved-it (thumbs); low, neutral, high (rating)' }
+        reason: { type: string, description: One of the survey's reasons }
+        theme: { type: string, maxLength: 60, description: A Comment insights theme (not Other) }
+        contact_requested: { type: boolean, enum: [true] }
+    SuggestedSegment:
+      type: object
+      required: [key, name, description, suggested_action, label, tone, rule, members, percent, saved_id]
+      properties:
+        key: { type: string, description: The tag it would get (made unique when saved) }
+        name: { type: string, description: Written by the AI (or the mock) }
+        description: { type: string }
+        suggested_action: { type: string, description: A suggested LianaAutomation follow-up }
+        label: { type: string, description: 'The rule in words, by code, e.g. Detractors who chose “Membership fee”' }
+        tone: { type: string, enum: [contact, negative, neutral, positive] }
+        rule: { $ref: '#/components/schemas/SegmentRule' }
+        members: { type: integer, minimum: 0, description: Newsletter readers in it }
+        percent: { type: [integer, 'null'], description: Of the newsletter readers }
+        saved_id: { type: [string, 'null'], format: uuid, description: The saved segment with the same rule }
+    SegmentSuggestions:
+      type: object
+      required: [survey_id, kind, responses, reachable, considered, too_small, overlapping, over_limit, min_members, min_share, max_segments, themes_used, segments, run]
+      properties:
+        survey_id: { type: string, format: uuid }
+        kind: { type: [string, 'null'], enum: [nps, thumbs, rating, null] }
+        responses: { type: integer, minimum: 0 }
+        reachable: { type: integer, minimum: 0, description: Responses from newsletter links (identified) }
+        considered: { type: integer, minimum: 0, description: Candidate groups with at least one reader }
+        too_small: { type: integer, minimum: 0 }
+        overlapping: { type: integer, minimum: 0 }
+        over_limit: { type: integer, minimum: 0 }
+        min_members: { type: integer }
+        min_share: { type: integer }
+        max_segments: { type: integer }
+        themes_used: { type: boolean, description: There were enough comments for Comment insights themes }
+        segments: { type: array, items: { $ref: '#/components/schemas/SuggestedSegment' } }
+        run:
+          type: object
+          required: [themes, writer]
+          properties:
+            themes: { type: [string, 'null'] }
+            writer: { type: string }
+    AudienceSegment:
+      type: object
+      required: [id, survey_id, key, name, description, suggested_action, rule, label, tone, source, created_at, members_updated_at, last_sent_at, members, sent_earlier, sent, waiting, not_sent]
+      properties:
+        id: { type: string, format: uuid }
+        survey_id: { type: string, format: uuid }
+        key: { type: string, pattern: '^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$', description: 'The tag LianaAutomation filters on: event survey_segment, item segment_key' }
+        name: { type: string }
+        description: { type: string }
+        suggested_action: { type: string }
+        rule: { $ref: '#/components/schemas/SegmentRule' }
+        label: { type: string }
+        tone: { type: string, enum: [contact, negative, neutral, positive] }
+        source: { type: string, enum: [ai, manual] }
+        created_at: { type: string, format: date-time }
+        members_updated_at: { type: [string, 'null'], format: date-time }
+        last_sent_at: { type: [string, 'null'], format: date-time }
+        members: { type: integer, minimum: 0, description: Readers who meet the rule now, sent or not }
+        sent_earlier: { type: integer, minimum: 0, description: 'Sent earlier but no longer meeting the rule (their answer changed): still in the segment in LianaAutomation' }
+        sent: { type: integer, minimum: 0, description: Sent events, including those of readers sent earlier }
+        waiting: { type: integer, minimum: 0, description: Not sent yet }
+        not_sent: { type: integer, minimum: 0, description: Failed or deliberately not sent (see the sync log) }
+    NewAudienceSegment:
+      type: object
+      required: [name, rule]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        rule: { $ref: '#/components/schemas/SegmentRule' }
+        description: { type: string, maxLength: 300 }
+        suggested_action: { type: string, maxLength: 300 }
+        source: { type: string, enum: [ai, manual], default: ai }
+    SegmentSendResult:
+      type: object
+      required: [segment_id, sent, skipped, failed, remaining]
+      properties:
+        segment_id: { type: string, format: uuid }
+        sent: { type: integer, minimum: 0 }
+        skipped: { type: integer, minimum: 0, description: 'Deliberately not sent, e.g. LianaMailer does not know the contact' }
+        failed: { type: integer, minimum: 0, description: In the sync log with Retry }
+        remaining: { type: integer, minimum: 0, description: Members still waiting for the next call }
     SyncEvent:
       type: object
       required: [id, verb, contact, test, status, attempts, last_error, payload, liana_response, created_at, sent_at]
