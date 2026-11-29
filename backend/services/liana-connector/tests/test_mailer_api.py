@@ -332,3 +332,36 @@ def test_answers_count_once_per_contact(api, mailer):
     _answer(a, "10001")
     (listed,) = api.get(f"{URL}/surveys/{a}/send-lists").json()
     assert listed["answered"] == 1
+
+
+def test_a_restored_list_leaves_contacts_taken_meanwhile_to_the_other_list(api, mailer):
+    """Forgotten as stopped, then a send list to the volunteers (10031-10050) takes
+    10 of the members (10001-10040) before the slow run finishes: the restored list
+    records the other 30, and every member still counts as asked once."""
+    a = _survey("A")
+    other = []
+
+    def slow(list_id, emails):
+        mailer._made[list_id]["emails"] += emails
+        if other:
+            return
+        other.append(None)
+        with tenant_connection(DEMO_TENANT) as conn:
+            conn.execute("update lianamailer_send_lists set created_at = now() - interval '1 hour'")
+        assert api.delete(f"{URL}/send-lists/{_list_id(a)}").status_code == 204
+        other[0] = api.post(f"{URL}/surveys/{a}/send-lists", json={"list_id": VOLUNTEERS})
+
+    mailer.add_to_list = slow
+    made = api.post(f"{URL}/surveys/{a}/send-lists", json={"list_id": MEMBERS})
+    assert other[0].status_code == 201 and other[0].json()["invited"] == 20
+    assert made.status_code == 201 and made.json()["invited"] == 30
+    for source in (MEMBERS, VOLUNTEERS):
+        check = api.post(f"{URL}/surveys/{a}/audience", json={"list_id": source}).json()
+        assert check["eligible"] == 0
+    with tenant_connection(DEMO_TENANT) as conn:
+        asked = conn.execute(
+            "select count(*), count(distinct contact_ref) from survey_invitations "
+            "where survey_id = %s",
+            (a,),
+        ).fetchone()
+    assert tuple(asked) == (50, 50)
