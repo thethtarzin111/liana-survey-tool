@@ -486,7 +486,10 @@ export type AudienceSegment = {
   created_at: string;
   members_updated_at: string | null;
   last_sent_at: string | null;
+  /** Readers who meet the rule now, sent or not. */
   members: number;
+  /** Sent earlier but no longer meeting the rule (their answer changed): still in the segment in LianaAutomation. */
+  sent_earlier: number;
   sent: number;
   /** Not sent yet. */
   waiting: number;

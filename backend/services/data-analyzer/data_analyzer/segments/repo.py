@@ -45,7 +45,10 @@ def reader_rows(conn: psycopg.Connection, survey_id: UUID) -> list[dict[str, Any
 
 _SEGMENT = """s.id, s.survey_id, s.key, s.name, s.description, s.suggested_action, s.rule,
   s.source, s.created_at, s.members_updated_at, s.last_sent_at,
-  (select count(*) from audience_segment_members m where m.segment_id = s.id)::int as members,
+  (select count(*) from audience_segment_members m
+   where m.segment_id = s.id and m.matches)::int as members,
+  (select count(*) from audience_segment_members m
+   where m.segment_id = s.id and not m.matches)::int as sent_earlier,
   (select count(*) from audience_segment_members m join integration_events e on e.id = m.event_id
    where m.segment_id = s.id and e.status = 'sent')::int as sent,
   (select count(*) from audience_segment_members m
@@ -140,12 +143,19 @@ def set_members(
 ) -> None:
     """Make the member list match `picked` (response id, contact id). New readers are
     added, waiting to be sent; readers who no longer match are removed unless their
-    event was made already (LianaAutomation has it; the sync log keeps it)."""
+    event was made already (LianaAutomation has it; the sync log keeps it). Those
+    stay with matches = false, so they are counted as "sent earlier", not as members."""
     ids = [response_id for response_id, _ in picked]
     conn.execute(
         """delete from audience_segment_members
            where segment_id = %s and event_id is null and not (response_id = any(%s))""",
         (segment_id, ids),
+    )
+    # Sent members stay; whether they still match is counted apart (sent_earlier).
+    conn.execute(
+        """update audience_segment_members set matches = (response_id = any(%s))
+           where segment_id = %s""",
+        (ids, segment_id),
     )
     if picked:
         with conn.cursor() as cur:
@@ -153,7 +163,7 @@ def set_members(
                 """insert into audience_segment_members
                      (segment_id, tenant_id, response_id, contact_ref)
                    values (%s, %s, %s, %s)
-                   on conflict (segment_id, response_id) do nothing""",
+                   on conflict (segment_id, response_id) do update set matches = true""",
                 [(segment_id, tenant_id, response_id, ref) for response_id, ref in picked],
             )
     conn.execute(

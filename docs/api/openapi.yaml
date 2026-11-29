@@ -871,7 +871,8 @@ paths:
       summary: Match the member list to the latest answers
       description: >-
         New readers who match the rule join and wait to be sent. Readers who no longer match leave,
-        unless they were sent already (LianaAutomation has them).
+        unless they were sent already (LianaAutomation has them): those are counted as
+        `sent_earlier`, not as `members`.
       parameters:
         - { name: survey_id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: segment_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1349,7 +1350,7 @@ components:
             writer: { type: string }
     AudienceSegment:
       type: object
-      required: [id, survey_id, key, name, description, suggested_action, rule, label, tone, source, created_at, members_updated_at, last_sent_at, members, sent, waiting, not_sent]
+      required: [id, survey_id, key, name, description, suggested_action, rule, label, tone, source, created_at, members_updated_at, last_sent_at, members, sent_earlier, sent, waiting, not_sent]
       properties:
         id: { type: string, format: uuid }
         survey_id: { type: string, format: uuid }
@@ -1364,8 +1365,9 @@ components:
         created_at: { type: string, format: date-time }
         members_updated_at: { type: [string, 'null'], format: date-time }
         last_sent_at: { type: [string, 'null'], format: date-time }
-        members: { type: integer, minimum: 0 }
-        sent: { type: integer, minimum: 0 }
+        members: { type: integer, minimum: 0, description: Readers who meet the rule now, sent or not }
+        sent_earlier: { type: integer, minimum: 0, description: 'Sent earlier but no longer meeting the rule (their answer changed): still in the segment in LianaAutomation' }
+        sent: { type: integer, minimum: 0, description: Sent events, including those of readers sent earlier }
         waiting: { type: integer, minimum: 0, description: Not sent yet }
         not_sent: { type: integer, minimum: 0, description: Failed or deliberately not sent (see the sync log) }
     NewAudienceSegment:

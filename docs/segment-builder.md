@@ -116,7 +116,14 @@ decision (see `docs/gdpr.md`).
      and in the sync log.
 
 A reader who no longer matches leaves the list if they were not sent yet. A reader
-who was sent stays: LianaAutomation already has them.
+who was sent stays, because LianaAutomation already has them. The card counts them
+apart ("sent earlier, no longer meet it"), so "meet the rule now" is always the
+rule's real size.
+
+The comment themes are worked out once for the same comments. They are cached per
+process by a hash of every comment, score, the reasons and the AI adapters, so
+opening the tab, saving and updating readers don't each run the AI again. Any new
+or changed answer gives a new hash, so a cached result is never out of date.
 
 ## Not built yet
 

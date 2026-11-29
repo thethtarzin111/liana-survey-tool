@@ -342,25 +342,28 @@ def send_segment(
     for member in waiting:
         payload, reason = domain.segment_event(member["contact_ref"], segment)
         with db() as conn:
-            event = repo.add_event(
+            event = repo.claim_member(
                 conn,
                 user.tenant_id,
-                domain.SEGMENT_VERB,
+                segment_id,
+                member["response_id"],
                 payload,
-                test=False,
-                segment_id=segment_id,
-                status="skipped" if reason else "pending",
-                error=reason,
+                "skipped" if reason else "pending",
+                reason,
             )
-            if not repo.claim_member(conn, segment_id, member["response_id"], event["id"]):
-                repo.drop_event(conn, event["id"])
-                continue
+        if event is None:  # another press is sending this member
+            continue
         if reason:
             counts["skipped"] += 1
             continue
+        # A failed member keeps its event: it is retried from the sync log (Retry),
+        # not by the next Send, so `remaining` does not count it; the segment card
+        # shows it under "not sent".
         result = _send(event, row, client, db, directory)
         counts[result["status"] if result["status"] in counts else "failed"] += 1
         if result["status"] == "failed":
+            # One extra query per failure: a broken connection would fail every
+            # member, so the rest wait (unclaimed) for the next Send.
             with db() as conn:
                 broken = (repo.get(conn) or {}).get("status") != "connected"
             if broken:

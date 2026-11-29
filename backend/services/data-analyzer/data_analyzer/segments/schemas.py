@@ -69,7 +69,11 @@ class AudienceSegment(BaseModel):
     created_at: datetime
     members_updated_at: datetime | None
     last_sent_at: datetime | None
+    #: Readers who meet the rule now (sent or not).
     members: int
+    #: Sent earlier but no longer meeting the rule (their answer changed): LianaAutomation
+    #: still has them in the segment.
+    sent_earlier: int
     sent: int
     waiting: int
     not_sent: int

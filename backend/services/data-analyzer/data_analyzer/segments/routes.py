@@ -1,8 +1,12 @@
 """Results -> Segment builder. The AI steps (comment themes, segment wording) run
 outside the database transaction, as calls to Liana do."""
 
+import hashlib
+import json
 import logging
+from collections import OrderedDict
 from functools import lru_cache
+from threading import Lock
 from typing import Any
 from uuid import UUID
 
@@ -31,6 +35,23 @@ def segment_writer() -> SegmentWriter:
     return build_segment_writer(get_settings())
 
 
+#: Comment themes from earlier requests, by what they were made from (see Themes.of).
+#: With a real LLM a theme run is slow and costs money; opening the tab, saving and
+#: updating readers would each run it again without this.
+_THEMES: "OrderedDict[str, tuple[dict[str, str], bool]]" = OrderedDict()
+_THEMES_LOCK = Lock()
+THEME_CACHE_SIZE = 64
+
+
+def _theme_key(comments: list, info: dict[str, Any], grouper: Any, writer: Any) -> str:
+    """A hash of everything the themes depend on: each comment's id, text and score,
+    the scale, the reasons and the AI adapters. A new or changed answer gives a new
+    key, so a cached result is never out of date."""
+    parts = [grouper.name, writer.name, info["kind"], list(info["reasons"])]
+    parts += [[str(c.response_id), c.text, c.answer] for c in comments]
+    return hashlib.sha256(json.dumps(parts, ensure_ascii=False).encode()).hexdigest()
+
+
 class Themes:
     """The comment insights step, as one dependency: which theme each response's
     comment has."""
@@ -44,23 +65,36 @@ class Themes:
         self.writer = write_with
 
     def of(self, data: dict[str, Any] | None, info: dict[str, Any]) -> tuple[dict, bool]:
-        """{response id: theme label}, and whether there were enough comments. A
-        failing AI step leaves the themes out rather than failing the page."""
+        """{response id: theme label}, and whether there were enough comments. The same
+        comments give the cached result (per process, the last THEME_CACHE_SIZE). A
+        failing AI step leaves the themes out rather than failing the page, and is
+        not cached, so the next request tries again."""
         if data is None:
             return {}, False
         comments, _ = insights.collect(data["rows"])
-        try:
-            result = insights.analyse(
-                comments, info["kind"], list(info["reasons"]), self.grouper, self.writer
-            )
-        except Exception:
-            log.exception("comment themes for the segment builder failed")
-            return {}, False
-        assigned = result["assignments"]
+        key = _theme_key(comments, info, self.grouper, self.writer)
+        with _THEMES_LOCK:
+            cached = _THEMES.get(key)
+            if cached is not None:
+                _THEMES.move_to_end(key)
+        if cached is None:
+            try:
+                result = insights.analyse(
+                    comments, info["kind"], list(info["reasons"]), self.grouper, self.writer
+                )
+            except Exception:
+                log.exception("comment themes for the segment builder failed")
+                return {}, False
+            cached = (result["assignments"], result["status"] == "ready")
+            with _THEMES_LOCK:
+                _THEMES[key] = cached
+                while len(_THEMES) > THEME_CACHE_SIZE:
+                    _THEMES.popitem(last=False)
+        assigned, ready = cached
         themes = {
             c.response_id: assigned[c.comment_id] for c in comments if c.comment_id in assigned
         }
-        return themes, result["status"] == "ready"
+        return themes, ready
 
 
 def _info(conn: psycopg.Connection, survey_id: UUID) -> dict[str, Any]:
@@ -126,6 +160,9 @@ def suggest_segments(
 
 
 def _rule_id(rule: dict[str, Any]) -> tuple:
+    """The same for two rules that pick the same readers. Values are compared in any
+    case on purpose: themes match in any case (domain.matches), so "Price" and "price"
+    are one rule."""
     return tuple(sorted((k, str(v).casefold()) for k, v in rule.items()))
 
 

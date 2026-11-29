@@ -170,3 +170,29 @@ def test_an_unknown_segment_is_not_found(api, segment):
     _connect(api)
     app.dependency_overrides[routes.contact_directory] = Directory
     assert api.post(f"{URL}/liana-automation/segments/{uuid4()}/send").status_code == 404
+
+
+def test_a_member_gets_one_event_however_often_it_is_claimed(segment):
+    from psycopg.rows import dict_row
+
+    from liana_connector.automation import repo
+
+    with tenant_connection(DEMO_TENANT) as conn:
+        conn.row_factory = dict_row
+        member = conn.execute(
+            "select response_id from audience_segment_members where segment_id = %s limit 1",
+            (segment["id"],),
+        ).fetchone()
+        args = (DEMO_TENANT, segment["id"], member["response_id"], {"events": []}, "pending", None)
+        first = repo.claim_member(conn, *args)
+        assert first["status"] == "pending" and first["verb"] == "survey_segment"
+        # The second press (a double click) gets nothing and makes no event.
+        assert repo.claim_member(conn, *args) is None
+        events = conn.execute(
+            "select count(*) as n from integration_events where segment_id = %s", (segment["id"],)
+        ).fetchone()["n"]
+        linked = conn.execute(
+            "select event_id from audience_segment_members where response_id = %s",
+            (member["response_id"],),
+        ).fetchone()["event_id"]
+    assert events == 1 and linked == first["id"]

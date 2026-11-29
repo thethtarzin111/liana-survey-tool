@@ -37,6 +37,8 @@ create policy tenant_isolation on audience_segments
 -- Who is in a segment: identified (newsletter) responses only, by their LianaMailer
 -- contact id. No email address: the connector looks it up when it sends.
 -- event_id is the segment's survey_segment event in the sync log, once sent.
+-- matches is false for a reader who was sent and then no longer met the rule (their
+-- answer changed): LianaAutomation has them, so they stay, counted apart.
 create table audience_segment_members (
   segment_id   uuid not null references audience_segments(id) on delete cascade,
   tenant_id    uuid not null references tenants(id) on delete cascade,
@@ -44,6 +46,7 @@ create table audience_segment_members (
   contact_ref  text not null,
   added_at     timestamptz not null default now(),
   event_id     uuid references integration_events(id) on delete set null,
+  matches      boolean not null default true,
   primary key (segment_id, response_id)
 );
 

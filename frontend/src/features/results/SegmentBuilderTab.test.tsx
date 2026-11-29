@@ -43,7 +43,7 @@ function saved(overrides: Partial<AudienceSegment> = {}): AudienceSegment {
     description: '', suggested_action: 'Send a personal follow-up within a week.',
     rule: { answer_group: 'detractors', reason: 'Membership fee' }, label: 'Detractors who chose “Membership fee”',
     tone: 'negative', source: 'ai', created_at: '2026-11-29T10:00:00Z', members_updated_at: '2026-11-29T10:00:00Z',
-    last_sent_at: null, members: 8, sent: 0, waiting: 8, not_sent: 0, ...overrides,
+    last_sent_at: null, members: 8, sent_earlier: 0, sent: 0, waiting: 8, not_sent: 0, ...overrides,
   };
 }
 
@@ -180,4 +180,21 @@ test('the reason text without anything left out', () => {
   expect(whyText(suggestions({ considered: 1, too_small: 0, overlapping: 0, segments: [suggestion()] }))).toBe(
     'We looked at 1 possible group. 1 segment is worth a follow-up of its own.',
   );
+});
+
+test('readers sent earlier who no longer meet the rule are counted apart', async () => {
+  list = [saved({ members: 7, sent_earlier: 1, sent: 1, waiting: 7 })];
+  renderTab();
+  const stats = within(await screen.findByRole('list', { name: 'Readers' }));
+  expect(stats.getByText('meet the rule now', { exact: false })).toHaveTextContent('7 meet the rule now');
+  expect(stats.getByText(/sent earlier, no longer meet it/)).toHaveTextContent(
+    '1 sent earlier, no longer meet it (still in LianaAutomation)',
+  );
+});
+
+test('a segment where everyone still matches does not mention readers sent earlier', async () => {
+  list = [saved()];
+  renderTab();
+  await screen.findByRole('list', { name: 'Readers' });
+  expect(screen.queryByText(/sent earlier/)).toBeNull();
 });

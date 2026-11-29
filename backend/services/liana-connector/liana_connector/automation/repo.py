@@ -99,16 +99,11 @@ def add_event(
     payload: dict,
     test: bool,
     response_id: UUID | None = None,
-    segment_id: UUID | None = None,
-    status: str = "pending",
-    error: str | None = None,
 ) -> dict[str, Any]:
     return conn.execute(
-        f"""insert into integration_events
-              (tenant_id, provider, verb, payload, test, response_id, segment_id, status,
-               last_error)
-            values (%s, %s, %s, %s, %s, %s, %s, %s, %s) returning {_EVENT}""",
-        (tenant_id, PROVIDER, verb, Jsonb(payload), test, response_id, segment_id, status, error),
+        f"""insert into integration_events (tenant_id, provider, verb, payload, test, response_id)
+            values (%s, %s, %s, %s, %s, %s) returning {_EVENT}""",
+        (tenant_id, PROVIDER, verb, Jsonb(payload), test, response_id),
     ).fetchone()
 
 
@@ -144,21 +139,46 @@ def count_unsent(conn: psycopg.Connection, segment_id: UUID) -> int:
 
 
 def claim_member(
-    conn: psycopg.Connection, segment_id: UUID, response_id: UUID, event_id: UUID
-) -> bool:
-    """Give the member its event. False when another request got it first (a double
-    click), so each member is sent once."""
-    row = conn.execute(
-        """update audience_segment_members set event_id = %s
-           where segment_id = %s and response_id = %s and event_id is null
-           returning response_id""",
-        (event_id, segment_id, response_id),
+    conn: psycopg.Connection,
+    tenant_id: UUID,
+    segment_id: UUID,
+    response_id: UUID,
+    payload: dict,
+    status: str,
+    error: str | None,
+) -> dict[str, Any] | None:
+    """Make the member's survey_segment event and give it to the member, in one
+    statement. None when the member already has one or another request is making it
+    (a double click): its row is locked and skipped, so each member is sent once."""
+    return conn.execute(
+        f"""with member as (
+              select segment_id, response_id from audience_segment_members
+              where segment_id = %(segment)s and response_id = %(response)s
+                and event_id is null
+              for update skip locked
+            ), event as (
+              insert into integration_events
+                (tenant_id, provider, verb, payload, test, segment_id, status, last_error)
+              select %(tenant)s, %(provider)s, 'survey_segment', %(payload)s, false,
+                     %(segment)s, %(status)s, %(error)s
+              from member
+              returning {_EVENT}
+            ), claimed as (
+              update audience_segment_members m set event_id = (select id from event)
+              from member
+              where m.segment_id = member.segment_id and m.response_id = member.response_id
+            )
+            select * from event""",
+        {
+            "tenant": tenant_id,
+            "provider": PROVIDER,
+            "segment": segment_id,
+            "response": response_id,
+            "payload": Jsonb(payload),
+            "status": status,
+            "error": error,
+        },
     ).fetchone()
-    return row is not None
-
-
-def drop_event(conn: psycopg.Connection, event_id: UUID) -> None:
-    conn.execute("delete from integration_events where id = %s", (event_id,))
 
 
 def segment_sent(conn: psycopg.Connection, segment_id: UUID) -> None:

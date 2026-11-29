@@ -29,9 +29,10 @@ every member without an event yet:
                            "survey_id": "…", "survey_name": "Member NPS 2026"}}]}
 
 - Each member gets one row in the sync log (`integration_events.segment_id`) and is
-  sent once; the member keeps the event's id, so a second press (or a double click)
-  sends only readers who joined since. Failed ones have Retry in the sync log, like
-  answers.
+  sent once. The event is made and given to the member in one statement that locks
+  the member's row, so a second press (or a double click) sends only readers who
+  joined since. A failed member keeps its event and is retried from the sync log
+  (Retry), like answers; the next Send does not count or resend it.
 - The address is looked up as for answers and never stored. Without the LianaMailer
   API settings, or without a tested connection and a channel, nothing is sent (409),
   so no member is marked as tried.

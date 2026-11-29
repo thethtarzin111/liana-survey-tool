@@ -172,7 +172,10 @@ function SavedSegmentCard({
         Tag in LianaAutomation: <code>{segment.key}</code>
       </p>
       <ul className="segment-stats" aria-label="Readers">
-        <li><strong>{segment.members}</strong> in the segment</li>
+        <li><strong>{segment.members}</strong> meet the rule now</li>
+        {segment.sent_earlier ? (
+          <li><strong>{segment.sent_earlier}</strong> sent earlier, no longer meet it (still in LianaAutomation)</li>
+        ) : null}
         <li><strong>{segment.sent}</strong> sent</li>
         <li><strong>{segment.waiting}</strong> waiting</li>
         {segment.not_sent ? <li><strong>{segment.not_sent}</strong> not sent (see the sync log)</li> : null}

@@ -8,6 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
 
+from data_analyzer.insights.adapters import MockThemeWriter
+from data_analyzer.insights.routes import writer as theme_writer
 from data_analyzer.main import app
 from data_analyzer.segments.adapters import MockSegmentWriter
 from data_analyzer.segments.routes import segment_writer
@@ -184,7 +186,14 @@ def test_save_rename_refresh_and_delete(api, survey):
             ([m[0] for m in members], survey["nps"]),
         )
     refreshed = api.post(f"{url}/{segment['id']}/refresh").json()
-    assert (refreshed["members"], refreshed["sent"], refreshed["waiting"]) == (8, 1, 7)
+    # 7 meet the rule now (6 old + 1 new); the sent one who changed their answer is
+    # counted apart, not as a member.
+    assert (
+        refreshed["members"],
+        refreshed["sent_earlier"],
+        refreshed["sent"],
+        refreshed["waiting"],
+    ) == (7, 1, 1, 7)
     assert refreshed["members_updated_at"] is not None
 
     assert [s["id"] for s in api.get(url).json()] == [segment["id"]]
@@ -229,3 +238,34 @@ def test_unknown_surveys_and_segments(api, survey):
     url = f"/api/v1/results/{survey['id']}/audience-segments/{uuid4()}"
     assert api.patch(url, json={"name": "x"}).status_code == 404
     assert api.post(f"{url}/refresh").status_code == 404
+
+
+class CountingThemeWriter(MockThemeWriter):
+    calls = 0
+
+    def describe(self, comments, known_themes):
+        CountingThemeWriter.calls += 1
+        return super().describe(comments, known_themes)
+
+
+def test_themes_are_worked_out_again_only_when_the_comments_change(api, survey):
+    CountingThemeWriter.calls = 0
+    app.dependency_overrides[theme_writer] = CountingThemeWriter
+    try:
+        url = f"/api/v1/results/{survey['id']}/segment-builder"
+        first = api.get(url).json()
+        assert api.get(url).json() == first
+        # Saving a theme segment uses the same themes: no new AI run.
+        saved = api.post(
+            f"/api/v1/results/{survey['id']}/audience-segments",
+            json={"name": "Event fans", "rule": {"answer_group": "promoters", "theme": "Events"}},
+        )
+        assert saved.status_code == 201
+        assert CountingThemeWriter.calls == 1
+        # A new comment: the themes are worked out again.
+        with tenant_connection(DEMO_TENANT) as conn:
+            add_response(conn, survey, 9, "Events", "Lovely events", "5100")
+        assert api.get(url).json()["reachable"] == 15
+        assert CountingThemeWriter.calls == 2
+    finally:
+        app.dependency_overrides.pop(theme_writer, None)
