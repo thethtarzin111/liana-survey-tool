@@ -149,6 +149,18 @@ def test_a_contacts_survey_history(api, mailer):
     )
     assert api.post(f"{URL}/contact-history", json={"email": "nope"}).status_code == 422
     assert api.post(f"{URL}/contact-history", json={"contact_id": "abc"}).status_code == 422
+    assert api.post(f"{URL}/contact-history", json={"contact_id": "²"}).status_code == 422
+
+
+def test_an_outage_is_not_reported_as_an_unknown_contact(api, mailer):
+    from liana_connector.ports.contact_directory import DirectoryUnavailable
+
+    def down(*args):
+        raise DirectoryUnavailable("LianaMailer answered 503. Try again later.")
+
+    mailer.contact_by_email = down
+    r = api.post(f"{URL}/contact-history", json={"email": "contact.10001@example.com"})
+    assert r.status_code == 502 and "503" in r.json()["detail"]
 
 
 def test_a_send_list_that_was_not_sent_can_be_forgotten(api, mailer):
@@ -156,6 +168,13 @@ def test_a_send_list_that_was_not_sent_can_be_forgotten(api, mailer):
     sent = api.post(f"{URL}/surveys/{a}/send-lists", json={"list_id": MEMBERS}).json()
     assert api.delete(f"{URL}/send-lists/{sent['id']}").status_code == 204
     assert api.delete(f"{URL}/send-lists/{sent['id']}").status_code == 404
+    # A list with answers was sent: it can't be forgotten.
+    again = api.post(f"{URL}/surveys/{a}/send-lists", json={"list_id": MEMBERS}).json()
+    _answer(a, "10001")
+    kept = api.delete(f"{URL}/send-lists/{again['id']}")
+    assert kept.status_code == 409 and "answered" in kept.json()["detail"]
+    _clean()
+    a = _survey("A")
     check = api.post(f"{URL}/surveys/{a}/audience", json={"list_id": MEMBERS}).json()
     assert check["eligible"] == 40
     assert api.get(f"{URL}/surveys/{a}/send-lists").json() == []
@@ -197,3 +216,71 @@ def test_a_failure_in_lianamailer_leaves_nobody_counted_as_asked(api, mailer):
     assert "503" in row["last_error"]
     check = api.post(f"{URL}/surveys/{a}/audience", json={"list_id": MEMBERS}).json()
     assert check["eligible"] == 40
+
+
+def test_two_send_lists_at_once_never_share_contacts(api, mailer):
+    """A double click: a second send list is made while the first is read from
+    LianaMailer. The first one, reserving its contacts later, finds them taken."""
+    a = _survey("A")
+    read_emails = mailer.emails
+    inner = []
+
+    def emails_and_a_second_click(ids):
+        if not inner:
+            inner.append(None)
+            inner[0] = api.post(f"{URL}/surveys/{a}/send-lists", json={"list_id": MEMBERS})
+        return read_emails(ids)
+
+    mailer.emails = emails_and_a_second_click
+    outer = api.post(f"{URL}/surveys/{a}/send-lists", json={"list_id": MEMBERS})
+    assert inner[0].status_code == 201 and inner[0].json()["invited"] == 40
+    assert outer.status_code == 409 and "another send list" in outer.json()["detail"]
+    assert len(mailer._made) == 1  # only one list was made in LianaMailer
+    (listed,) = api.get(f"{URL}/surveys/{a}/send-lists").json()
+    assert listed["invited"] == 40
+
+
+def test_contacts_are_counted_as_asked_before_lianamailer_is_called(api, mailer):
+    a = _survey("A")
+    seen = []
+
+    def add_to_list(list_id, emails):
+        seen.append(
+            api.post(f"{URL}/surveys/{a}/audience", json={"list_id": MEMBERS}).json()["eligible"]
+        )
+        mailer._made[list_id]["emails"] += emails
+
+    mailer.add_to_list = add_to_list
+    assert api.post(f"{URL}/surveys/{a}/send-lists", json={"list_id": MEMBERS}).status_code == 201
+    assert seen == [0]
+
+
+def test_an_unexpected_error_leaves_nobody_counted_as_asked(api, mailer):
+    def broken(*args):
+        raise KeyError("x")
+
+    mailer.add_to_list = broken
+    a = _survey("A")
+    failed = TestClient(app, headers=HEADERS, raise_server_exceptions=False).post(
+        f"{URL}/surveys/{a}/send-lists", json={"list_id": MEMBERS}
+    )
+    assert failed.status_code == 502
+    (row,) = api.get(f"{URL}/surveys/{a}/send-lists").json()
+    assert (row["status"], row["invited"]) == ("failed", 0)
+    assert "KeyError" not in row["last_error"]
+
+
+def test_a_send_list_that_stopped_half_way_shows_as_not_finished(api, mailer):
+    a = _survey("A")
+    sent = api.post(f"{URL}/surveys/{a}/send-lists", json={"list_id": MEMBERS}).json()
+    with tenant_connection(DEMO_TENANT) as conn:
+        conn.execute(
+            """update lianamailer_send_lists set status = 'filling',
+                 created_at = now() - interval '1 hour' where id = %s""",
+            (sent["id"],),
+        )
+    (row,) = api.get(f"{URL}/surveys/{a}/send-lists").json()
+    assert row["status"] == "failed" and "Stopped before" in row["last_error"]
+    # Its contacts may be on the list in LianaMailer: they still count as asked.
+    check = api.post(f"{URL}/surveys/{a}/audience", json={"list_id": MEMBERS}).json()
+    assert check["eligible"] == 0

@@ -3,11 +3,20 @@ from uuid import UUID
 
 import psycopg
 
-from .domain import DEFAULT_REST_DAYS
+from .domain import DEFAULT_REST_DAYS, STALE_MINUTES
 
-_SEND_LIST = """l.id, l.survey_id, l.source_list_id, l.source_list_name, l.list_id, l.list_name,
-  l.members, l.this_survey, l.recently, l.no_email, l.invited, l.rest_days, l.status,
-  l.last_error, l.created_at,
+#: A send list still "filling" after STALE_MINUTES stopped half way (a crash, a
+#: timeout): it shows as not finished. Its contacts stay counted as asked, since they
+#: may be on the list in LianaMailer already; forget it if it was not sent.
+_STALE = f"l.status = 'filling' and l.created_at < now() - interval '{STALE_MINUTES} minutes'"
+_SEND_LIST = f"""l.id, l.survey_id, l.source_list_id, l.source_list_name, l.list_id, l.list_name,
+  l.members, l.this_survey, l.recently, l.no_email, l.invited, l.rest_days,
+  case when {_STALE} then 'failed' else l.status end as status,
+  case when {_STALE}
+    then 'Stopped before it was finished. Check the list in LianaMailer: if the '
+         || 'newsletter was not sent to it, forget it here.'
+    else l.last_error end as last_error,
+  l.created_at,
   (select count(*) from survey_invitations i join responses r
      on r.survey_id = i.survey_id and r.contact_ref = i.contact_ref
    where i.send_list_id = l.id)::int as answered"""
@@ -52,6 +61,15 @@ def history(conn: psycopg.Connection, contact_refs: list[str]) -> list[dict[str,
     ).fetchall()
 
 
+def lock_sending(conn: psycopg.Connection, tenant_id: UUID) -> None:
+    """One send list at a time per organisation, until the transaction ends, so two
+    people (or a double click) can't put the same contacts on two lists."""
+    conn.execute(
+        "select pg_advisory_xact_lock(hashtextextended('lianamailer-send:' || %s, 0))",
+        (str(tenant_id),),
+    )
+
+
 def add_send_list(
     conn: psycopg.Connection,
     tenant_id: UUID,
@@ -72,29 +90,16 @@ def add_send_list(
     return send_list(conn, row["id"])
 
 
-def finish_send_list(
-    conn: psycopg.Connection,
-    send_list_id: UUID,
-    status: str,
-    list_id: int | None,
-    error: str | None = None,
-) -> None:
-    conn.execute(
-        """update lianamailer_send_lists set status = %s, list_id = coalesce(%s, list_id),
-             last_error = %s
-           where id = %s""",
-        (status, list_id, error, send_list_id),
-    )
-
-
-def invite(
+def reserve(
     conn: psycopg.Connection,
     tenant_id: UUID,
     survey_id: UUID,
     send_list_id: UUID,
     contact_refs: list[str],
-) -> int:
-    """Record the contacts as asked for this survey; how many were new."""
+) -> list[str]:
+    """Record the contacts as asked for this survey before they are put on the list
+    in LianaMailer; returns the ones that were new. The primary key (survey_id,
+    contact_ref) keeps a contact from being asked twice for one survey."""
     rows = conn.execute(
         """insert into survey_invitations (survey_id, tenant_id, contact_ref, send_list_id)
            select %s, %s, ref, %s from unnest(%s::text[]) as ref
@@ -102,11 +107,32 @@ def invite(
            returning contact_ref""",
         (survey_id, tenant_id, send_list_id, contact_refs),
     ).fetchall()
-    invited = len(rows)
+    reserved = [r["contact_ref"] for r in rows]
     conn.execute(
-        "update lianamailer_send_lists set invited = %s where id = %s", (invited, send_list_id)
+        "update lianamailer_send_lists set invited = %s where id = %s",
+        (len(reserved), send_list_id),
     )
-    return invited
+    return reserved
+
+
+def finish_send_list(conn: psycopg.Connection, send_list_id: UUID, list_id: int) -> None:
+    conn.execute(
+        """update lianamailer_send_lists set status = 'ready', list_id = %s, last_error = null
+           where id = %s""",
+        (list_id, send_list_id),
+    )
+
+
+def release(conn: psycopg.Connection, send_list_id: UUID, list_id: int | None, error: str) -> None:
+    """Making the list failed: the send list is not finished and nobody on it counts
+    as asked."""
+    conn.execute("delete from survey_invitations where send_list_id = %s", (send_list_id,))
+    conn.execute(
+        """update lianamailer_send_lists set status = 'failed', invited = 0,
+             list_id = coalesce(%s, list_id), last_error = %s
+           where id = %s""",
+        (list_id, error, send_list_id),
+    )
 
 
 def send_list(conn: psycopg.Connection, send_list_id: UUID) -> dict[str, Any] | None:
@@ -123,10 +149,17 @@ def send_lists(conn: psycopg.Connection, survey_id: UUID) -> list[dict[str, Any]
     ).fetchall()
 
 
-def delete_send_list(conn: psycopg.Connection, send_list_id: UUID) -> bool:
+def delete_send_list(conn: psycopg.Connection, send_list_id: UUID) -> str:
     """Forget a send list that was not sent: its contacts are no longer counted as
-    asked (their invitations go with it). The list in LianaMailer stays."""
+    asked (their invitations go with it). The list in LianaMailer stays. A list with
+    answers was sent, so it is kept. Returns "deleted", "answered" or "missing"."""
     row = conn.execute(
-        "delete from lianamailer_send_lists where id = %s returning id", (send_list_id,)
+        f"select {_SEND_LIST} from lianamailer_send_lists l where l.id = %s for update of l",
+        (send_list_id,),
     ).fetchone()
-    return row is not None
+    if row is None:
+        return "missing"
+    if row["answered"]:
+        return "answered"
+    conn.execute("delete from lianamailer_send_lists where id = %s", (send_list_id,))
+    return "deleted"

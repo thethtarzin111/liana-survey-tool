@@ -7,7 +7,12 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 
-from liana_connector.adapters.lianamailer.lists import DemoLists, LianaMailerLists, NoLists
+from liana_connector.adapters.lianamailer.lists import (
+    DemoLists,
+    LianaMailerLists,
+    NoLists,
+    Throttle,
+)
 from liana_connector.factory import build_mailing_lists
 from liana_connector.ports.contact_directory import DirectoryNotSetUp, DirectoryUnavailable
 from liana_survey_shared.config import Settings
@@ -54,8 +59,7 @@ def client(fake, clock=None):
         "secret",
         http=httpx.Client(transport=httpx.MockTransport(fake)),
         now=lambda: NOW,
-        sleep=clock.sleep,
-        clock=clock,
+        throttle=Throttle(sleep=clock.sleep, clock=clock),
     )
 
 
@@ -97,6 +101,28 @@ def test_requests_are_spaced_to_four_a_second():
     lists.lists()
     lists.lists()
     assert clock.slept == [0.25]
+
+
+def test_one_throttle_spaces_every_request():
+    """A client is built per request, so the spacing must be shared between them."""
+    clock = Clock()
+    throttle = Throttle(sleep=clock.sleep, clock=clock)
+    fake = FakeMailer({"getMailingLists": []})
+    for _ in range(3):
+        LianaMailerLists(
+            "h",
+            "u",
+            "s",
+            http=httpx.Client(transport=httpx.MockTransport(fake)),
+            throttle=throttle,
+        ).lists()
+    assert clock.slept == [0.25, 0.25]
+
+
+def test_only_ascii_digits_are_contact_ids():
+    fake = FakeMailer({"getRecipientList": [["member", "email"], [10, "a@example.com"]]})
+    assert client(fake).emails(["10", "²", "１２"]) == {"10": "a@example.com"}
+    assert fake.calls[0][1] == [[10]]
 
 
 def test_emails_come_from_the_recipient_table():
@@ -158,12 +184,39 @@ def test_a_refused_call_is_an_error():
         return httpx.Response(200, json={"succeed": False, "message": "no"})
 
     lists = LianaMailerLists(
-        "h", "u", "s", http=httpx.Client(transport=httpx.MockTransport(refused))
+        "h",
+        "u",
+        "s",
+        http=httpx.Client(transport=httpx.MockTransport(refused)),
+        throttle=Throttle(sleep=lambda _: None),
     )
     with pytest.raises(DirectoryUnavailable):
         lists.create_list("x", "y")
     # An unknown address is "not found", not an error.
     assert lists.contact_by_email("nobody@example.com") is None
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_an_outage_is_not_an_unknown_address(status):
+    with pytest.raises(DirectoryUnavailable):
+        client(FakeMailer({"getRecipientByEmail": {}}, status=status)).contact_by_email(
+            "a@example.com"
+        )
+
+
+def test_an_unreachable_lianamailer_is_not_an_unknown_address():
+    def down(request):
+        raise httpx.ConnectError("down")
+
+    lists = LianaMailerLists(
+        "h",
+        "u",
+        "s",
+        http=httpx.Client(transport=httpx.MockTransport(down)),
+        throttle=Throttle(sleep=lambda _: None),
+    )
+    with pytest.raises(DirectoryUnavailable):
+        lists.contact_by_email("a@example.com")
 
 
 def test_the_demo_and_not_set_up():

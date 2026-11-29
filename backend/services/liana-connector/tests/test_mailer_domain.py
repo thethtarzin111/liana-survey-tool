@@ -11,6 +11,7 @@ from liana_connector.mailer.domain import (
     clean_email,
     clean_rest_days,
     contact_history,
+    is_contact_id,
     list_name,
     touches,
 )
@@ -58,6 +59,17 @@ def test_the_rest_period_counts_whole_days_back():
         touch("8", "other", "X", invited=days_ago(31)),
     ]
     assert audience(["7", "8"], history, THIS, 30, NOW)["eligible"] == ["8"]
+    # Exactly 30 days ago still counts; a second more does not.
+    edge = [
+        touch("9", "other", "X", invited=days_ago(30)),
+        touch("10", "other", "X", invited=days_ago(30) - timedelta(seconds=1)),
+    ]
+    assert audience(["9", "10"], edge, THIS, 30, NOW)["eligible"] == ["10"]
+
+
+def test_contact_ids_are_ascii_digits():
+    assert is_contact_id("4084399")
+    assert not any(is_contact_id(v) for v in ["²", "１２", "12a", ""])
 
 
 def test_a_contacts_history_and_rest():

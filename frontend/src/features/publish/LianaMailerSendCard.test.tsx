@@ -76,8 +76,15 @@ test('checks a list, then makes the send list without the left-out contacts', as
   expect(screen.getByText(/25 contacts asked · 3 answered · 15 left out \(10 had it, 5 surveyed recently\)/)).toBeInTheDocument();
 });
 
-test('a send list that was not sent can be forgotten', async () => {
+test('a send list with answers was sent, so it cannot be forgotten', async () => {
   sent = [sendList()];
+  renderCard();
+  expect(await screen.findByText(/25 contacts asked · 3 answered/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Not sent? Forget it' })).toBeNull();
+});
+
+test('a send list that was not sent can be forgotten', async () => {
+  sent = [sendList({ answered: 0 })];
   renderCard();
   fireEvent.click(await screen.findByRole('button', { name: 'Not sent? Forget it' }));
   fireEvent.click(screen.getByRole('button', { name: 'Forget send list' }));

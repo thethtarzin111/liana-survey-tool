@@ -11,9 +11,11 @@ getRecipient (directory.signed_headers). v1 parameters are positional:
                               ext_id, ext_id_type]             -> list id
     importJSONToMailingList  [list_id, emails as a JSON string] -> true
 
-At most four requests a second (the docs: more can answer 429), so calls are spaced
-out. Lists are read and filled in batches of BATCH. The answers hold email addresses:
-only their status is logged.
+At most four requests a second (the docs: more can answer 429), so the starts of
+calls are spaced out by one throttle shared by every request in this process (run
+one connector process per LianaMailer account, or the processes add up). Lists are
+read and filled in batches of BATCH. The answers hold email addresses: only their
+status is logged.
 
 To check with Liana before production: that importJSONToMailingList puts existing
 contacts on the list without changing their details or consents.
@@ -21,6 +23,7 @@ contacts on the list without changing their details or consents.
 
 import json
 import logging
+import threading
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -38,6 +41,43 @@ BATCH = 1000
 MIN_INTERVAL = 0.25
 
 
+class Refused(DirectoryUnavailable):
+    """LianaMailer answered but refused the call (a 4xx other than 401, 403 or 429, or
+    "succeed": false): for a lookup, usually an unknown address."""
+
+
+class Throttle:
+    """Spaces the starts of calls `interval` seconds apart, across threads."""
+
+    def __init__(
+        self,
+        interval: float = MIN_INTERVAL,
+        sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.interval = interval
+        self.sleep = sleep
+        self.clock = clock
+        self._lock = threading.Lock()
+        self._next: float | None = None
+
+    def wait(self) -> None:
+        with self._lock:
+            now = self.clock()
+            start = now if self._next is None else max(now, self._next)
+            self._next = start + self.interval
+        if start > now:
+            self.sleep(start - now)
+
+
+#: Shared by every LianaMailerLists in the process: one is built per request.
+SHARED_THROTTLE = Throttle()
+
+
+def _is_id(value: str) -> bool:
+    return value.isascii() and value.isdigit()
+
+
 class LianaMailerLists:
     def __init__(
         self,
@@ -48,8 +88,7 @@ class LianaMailerLists:
         *,
         http: httpx.Client | None = None,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
-        sleep: Callable[[float], None] = time.sleep,
-        clock: Callable[[], float] = time.monotonic,
+        throttle: Throttle | None = None,
     ) -> None:
         self.base = "https://" + host.strip().removeprefix("https://").rstrip("/")
         self.user = user.strip()
@@ -57,17 +96,13 @@ class LianaMailerLists:
         self.realm = realm.strip() or "EUR"
         self.http = http or httpx.Client(timeout=30)
         self.now = now
-        self.sleep = sleep
-        self.clock = clock
-        self._last: float | None = None
+        self.throttle = throttle or SHARED_THROTTLE
 
     def _call(self, method: str, params: list[Any]) -> Any:
         """One signed v1 call; its `result`. Raises DirectoryNotSetUp (credentials
-        refused) or DirectoryUnavailable (down, slow, rate limited, refused the call)."""
-        if self._last is not None:
-            wait = MIN_INTERVAL - (self.clock() - self._last)
-            if wait > 0:
-                self.sleep(wait)
+        refused), Refused (the call refused) or DirectoryUnavailable (down, slow, rate
+        limited)."""
+        self.throttle.wait()
         path = f"/api/v1/{method}"
         body = json.dumps(params, separators=(",", ":"))
         date = self.now().isoformat(timespec="seconds")
@@ -76,8 +111,6 @@ class LianaMailerLists:
             res = self.http.post(self.base + path, content=body.encode(), headers=headers)
         except httpx.HTTPError as error:
             raise DirectoryUnavailable("Could not reach LianaMailer. Try again later.") from error
-        finally:
-            self._last = self.clock()
         log.info("LianaMailer %s: HTTP %s", method, res.status_code)
         if res.status_code in (401, 403):
             raise DirectoryNotSetUp(
@@ -91,7 +124,7 @@ class LianaMailerLists:
         except ValueError as error:
             raise DirectoryUnavailable("LianaMailer gave an unexpected answer.") from error
         if res.status_code >= 400 or not isinstance(answer, dict) or answer.get("succeed") is False:
-            raise DirectoryUnavailable(f"LianaMailer refused {method} ({res.status_code}).")
+            raise Refused(f"LianaMailer refused {method} ({res.status_code}).")
         return answer.get("result")
 
     def lists(self) -> list[dict]:
@@ -104,7 +137,7 @@ class LianaMailerLists:
                     {
                         "id": int(item["id"]),
                         "name": str(item.get("name") or item["id"]),
-                        "members": int(members) if members.isdigit() else None,
+                        "members": int(members) if _is_id(members) else None,
                     }
                 )
         return found
@@ -125,7 +158,7 @@ class LianaMailerLists:
     def emails(self, contact_ids: list[str]) -> dict[str, str]:
         found: dict[str, str] = {}
         for start in range(0, len(contact_ids), BATCH):
-            ids = [int(i) for i in contact_ids[start : start + BATCH] if i.isdigit()]
+            ids = [int(i) for i in contact_ids[start : start + BATCH] if _is_id(i)]
             if ids:
                 found |= _table_emails(self._call("getRecipientList", [ids]))
         return found
@@ -133,8 +166,8 @@ class LianaMailerLists:
     def contact_by_email(self, email: str) -> str | None:
         try:
             result = self._call("getRecipientByEmail", [email, False])
-        except DirectoryUnavailable:
-            return None  # the API refuses an unknown address
+        except Refused:
+            return None  # the API refuses an unknown address; an outage is raised
         if not isinstance(result, dict):
             return None
         recipient = result.get("recipient")
@@ -199,12 +232,12 @@ class DemoLists:
         raise DirectoryUnavailable("LianaMailer refused getMailingListMembers (404).")
 
     def emails(self, contact_ids: list[str]) -> dict[str, str]:
-        return {i: f"contact.{i}@example.com" for i in contact_ids if i.isdigit() and len(i) >= 5}
+        return {i: f"contact.{i}@example.com" for i in contact_ids if _is_id(i) and len(i) >= 5}
 
     def contact_by_email(self, email: str) -> str | None:
         name, _, domain = email.strip().lower().partition("@")
         number = name.removeprefix("contact.")
-        return number if domain == "example.com" and number.isdigit() else None
+        return number if domain == "example.com" and _is_id(number) else None
 
     def create_list(self, name: str, description: str) -> int:
         list_id = 900 + len(self._made) + 1

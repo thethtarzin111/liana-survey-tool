@@ -32,21 +32,32 @@ decides who is on the list and keeps the history:
    <list> (<date>)" and puts the remaining contacts on it: their addresses are read
    with `getRecipientList` and imported with `importJSONToMailingList`, in batches of
    1000, held in memory only. The contacts are recorded as asked
-   (`survey_invitations`), only after the list is filled.
+   (`survey_invitations`) *before* LianaMailer is called, under a per-organisation
+   lock that reads the history again, so two send lists made at once (a double
+   click, two colleagues) never share contacts.
 4. The marketer sends the newsletter with the survey's snippet to that list.
 5. The card lists the survey's send lists: asked, answered, left out. **Not sent?
    Forget it** removes a send list that was never used, so its contacts count as not
-   asked again (the list in LianaMailer stays).
+   asked again (the list in LianaMailer stays). A list with answers was sent, so it
+   can't be forgotten.
 
 On the Integrations page, the LianaMailer card has the rest period and **Find a
 contact's surveys**: an email address (looked up with `getRecipientByEmail`, not
 stored) or a contact id gives every survey the contact was asked or answered, and
 until when the rest period keeps them off new send lists.
 
-- Calls are spaced to four a second (the API's limit). A list of more than 10000
-  contacts is refused for now, since it is read and filled in one request.
-- If LianaMailer fails while the list is being made, the send list is kept as "not
-  finished" with the error, and nobody is recorded as asked.
+- Calls are spaced to four a second (the API's limit) by one throttle shared by
+  every request in the connector process; with several connector processes the
+  limit is per process. A list of more than 10000 contacts is refused for now,
+  since it is read and filled in one request: about 10 s to check and as long again
+  to make, so a proxy in front of the connector must allow requests of a minute.
+- If LianaMailer fails while the list is being made (or anything else goes wrong),
+  the send list is kept as "not finished" with the error, and nobody on it is
+  counted as asked. If the connector stops half way, the list shows as not finished
+  after 15 minutes but its contacts stay counted as asked, since they may be on the
+  list in LianaMailer: forget it if the newsletter was not sent.
+- Looking up an address: only a refusal from LianaMailer means "no such contact"; an
+  outage or rate limit is shown as an error.
 - The history only knows what went through the survey tool: a snippet pasted into a
   newsletter sent to some other list shows up once its readers answer.
 - To check with Liana before production: that `importJSONToMailingList` puts existing

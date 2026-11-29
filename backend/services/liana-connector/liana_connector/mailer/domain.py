@@ -19,9 +19,18 @@ from typing import Any
 
 DEFAULT_REST_DAYS = 30
 MAX_REST_DAYS = 365
-#: A bigger list is refused for now: it is read and filled in one request.
+#: A bigger list is refused for now: it is read and filled in one request. At four
+#: calls a second, 10000 contacts take about 10 s to check and as long again to make,
+#: so a proxy in front of the connector must allow requests of a minute or so.
 MAX_LIST_SIZE = 10000
 MAX_LIST_NAME = 100
+#: A send list still being filled after this long stopped half way.
+STALE_MINUTES = 15
+
+
+def is_contact_id(value: str) -> bool:
+    """A LianaMailer contact id: ASCII digits only ("²" is a digit to str.isdigit)."""
+    return value.isascii() and value.isdigit()
 
 
 class InvalidInput(ValueError):

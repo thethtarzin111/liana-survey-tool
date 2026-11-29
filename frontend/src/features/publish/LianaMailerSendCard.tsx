@@ -196,11 +196,13 @@ export function LianaMailerSendCard({ surveyId }: { surveyId: string }) {
                   {s.no_email ? ` · ${s.no_email} without an email address` : ''}
                 </span>
                 {s.last_error ? <span className="mailer-send-error">{s.last_error}</span> : null}
-                <div>
-                  <Button size="sm" variant="ghost" onClick={() => setForgetting(s)}>
-                    Not sent? Forget it
-                  </Button>
-                </div>
+                {s.answered === 0 ? (
+                  <div>
+                    <Button size="sm" variant="ghost" onClick={() => setForgetting(s)}>
+                      Not sent? Forget it
+                    </Button>
+                  </div>
+                ) : null}
               </li>
             ))}
           </ul>

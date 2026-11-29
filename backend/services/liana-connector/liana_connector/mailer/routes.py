@@ -3,6 +3,7 @@ without repeat surveys, a contact's survey history and the rest period. Calls to
 LianaMailer run outside the database transaction. Email addresses from LianaMailer
 are only held in memory to fill a list: never stored, logged or returned."""
 
+import logging
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -28,6 +29,7 @@ from .schemas import (
     SendList,
 )
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/integrations/lianamailer", tags=["integrations"])
 
 
@@ -145,6 +147,13 @@ def make_send_list(
             "was surveyed within the rest period.",
         )
     emails = _mailer(lists.emails, eligible)
+    try:
+        return _make(db, user, survey, survey_id, body, found, eligible, emails, lists, at)
+    finally:
+        emails.clear()  # the addresses are not needed any more
+
+
+def _make(db, user, survey, survey_id, body, found, eligible, emails, lists, at) -> dict:
     reachable = [c for c in eligible if c in emails]
     if not reachable:
         raise HTTPException(409, "LianaMailer has no email address for these contacts.")
@@ -158,8 +167,24 @@ def make_send_list(
         "no_email": len(eligible) - len(reachable),
         "rest_days": found["rest_days"],
     }
+    # Reserve the contacts first: record them as asked before anything is sent to
+    # LianaMailer. Under the organisation's lock the history is read again, so a send
+    # list made meanwhile (a double click, a colleague) is taken into account.
     with db() as conn:
+        repo.lock_sending(conn, user.tenant_id)
+        again = domain.audience(
+            reachable,
+            domain.touches(repo.history(conn, reachable)),
+            survey_id,
+            found["rest_days"],
+            at,
+        )["eligible"]
+        if not again:
+            raise HTTPException(
+                409, "These contacts were just put on another send list. Check again."
+            )
         row = repo.add_send_list(conn, user.tenant_id, survey_id, user.user_id, fields)
+        reserved = repo.reserve(conn, user.tenant_id, survey_id, row["id"], again)
     list_id = None
     try:
         list_id = lists.create_list(
@@ -167,16 +192,19 @@ def make_send_list(
             f"Made by the survey tool for “{survey['title']}”, without contacts who got it "
             f"already or were surveyed in the last {found['rest_days']} days.",
         )
-        lists.add_to_list(list_id, [emails[c] for c in reachable])
-    except (DirectoryNotSetUp, DirectoryUnavailable) as error:
+        lists.add_to_list(list_id, [emails[c] for c in reserved])
+    except Exception as error:
+        known = isinstance(error, DirectoryNotSetUp | DirectoryUnavailable)
+        if not known:
+            log.exception("Making LianaMailer send list %s failed", row["id"])
+        message = str(error) if known else "Something went wrong while the list was made."
+        # If this fails too, the list stays "filling" and shows as not finished later,
+        # with its contacts still counted as asked: never sent twice.
         with db() as conn:
-            repo.finish_send_list(conn, row["id"], "failed", list_id, str(error))
-        raise HTTPException(502, f"{error} The send list was not finished.") from None
-    finally:
-        emails.clear()  # the addresses are not needed any more
+            repo.release(conn, row["id"], list_id, message)
+        raise HTTPException(502, f"{message} The send list was not finished.") from None
     with db() as conn:
-        repo.invite(conn, user.tenant_id, survey_id, row["id"], reachable)
-        repo.finish_send_list(conn, row["id"], "ready", list_id)
+        repo.finish_send_list(conn, row["id"], list_id)
         return repo.send_list(conn, row["id"])
 
 
@@ -192,10 +220,15 @@ def survey_send_lists(survey_id: UUID, db: TenantDB = Depends(tenant_db)) -> lis
 @router.delete("/send-lists/{send_list_id}", status_code=204)
 def forget_send_list(send_list_id: UUID, db: TenantDB = Depends(tenant_db)) -> Response:
     """For a list that was not sent after all: its contacts no longer count as asked.
-    Delete the list in LianaMailer yourself."""
+    Delete the list in LianaMailer yourself. A list with answers was sent: kept."""
     with db() as conn:
-        if not repo.delete_send_list(conn, send_list_id):
-            raise HTTPException(404, "Send list not found")
+        result = repo.delete_send_list(conn, send_list_id)
+    if result == "missing":
+        raise HTTPException(404, "Send list not found")
+    if result == "answered":
+        raise HTTPException(
+            409, "Contacts on this list have answered, so it was sent: it can't be forgotten."
+        )
     return Response(status_code=204)
 
 
@@ -211,7 +244,7 @@ def contact_history(
     shown: str
     if body.contact_id:
         contact_id = body.contact_id.strip()
-        if not contact_id.isdigit():
+        if not domain.is_contact_id(contact_id):
             raise HTTPException(422, "A LianaMailer contact id is a number.")
         shown = contact_id
     else:

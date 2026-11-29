@@ -753,19 +753,22 @@ paths:
       responses:
         '201': { description: Made, content: { application/json: { schema: { $ref: '#/components/schemas/SendList' } } } }
         '404': { description: Survey or list not found }
-        '409': { description: 'Nobody on the list can get the survey, the survey is not live, or the API is not set up' }
+        '409': { description: 'Nobody on the list can get the survey (or the contacts were just put on another send list), the survey is not live, or the API is not set up' }
         '422': { description: The list has more than 10000 contacts }
         '502': { description: 'LianaMailer failed; the send list is kept as failed and nobody is recorded as asked' }
   /api/v1/integrations/lianamailer/send-lists/{send_list_id}:
     delete:
       tags: [integrations]
       summary: Forget a send list that was not sent
-      description: Its contacts no longer count as asked for the survey. The list in LianaMailer stays.
+      description: >-
+        Its contacts no longer count as asked for the survey. The list in LianaMailer stays.
+        A list whose contacts have answered was sent and can't be forgotten.
       parameters:
         - { name: send_list_id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '204': { description: Forgotten }
         '404': { description: Send list not found }
+        '409': { description: Contacts on the list have answered, so it was sent }
   /api/v1/integrations/lianamailer/contact-history:
     post:
       tags: [integrations]
