@@ -1,0 +1,33 @@
+/* Getting-started tour (dialog) and the Support page's getting-started card. */
+.tour { position: relative; width: 480px; }
+.tour-close { position: absolute; top: 12px; right: 12px; }
+.tour-icon {
+  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+  border-radius: 50%; background: var(--color-mint-light); color: var(--color-brand-dark);
+}
+.tour-count { margin: 0; font-size: var(--text-small); color: var(--color-text-muted); }
+.tour-dots { display: flex; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
+.tour-dots li { width: 8px; height: 8px; border-radius: 50%; background: var(--color-border); }
+.tour-dots li.on { background: var(--color-brand-dark); }
+.tour-actions { justify-content: space-between; align-items: center; }
+.tour-nav { display: flex; gap: 10px; margin-left: auto; }
+
+.support-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 12px; }
+.support-steps strong { display: block; }
+.support-steps p { margin: 2px 0 0; line-height: 1.5; color: var(--color-text-muted); }
+.support-tour-actions { margin-top: 16px; }
+
+/* Pointing at a sidebar item: the spotlight's shadow dims the page, the tour box sits beside it. */
+.tour-scrim.pointing { background: transparent; }
+.tour-spotlight {
+  position: fixed; border-radius: var(--radius-nav); pointer-events: none;
+  outline: 2px solid var(--color-brand); box-shadow: 0 0 0 9999px var(--color-dialog-scrim);
+  transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease;
+}
+.tour.pointing { position: fixed; margin: 0; transition: top 0.2s ease; }
+.tour.pointing::before {
+  content: ''; position: absolute; left: -7px; top: calc(var(--tour-arrow) - 7px);
+  width: 14px; height: 14px; background: var(--color-surface); transform: rotate(45deg);
+  box-shadow: -2px 2px 3px rgb(0 0 0 / 6%);
+}
+@media (prefers-reduced-motion: reduce) { .tour-spotlight, .tour.pointing { transition: none; } }

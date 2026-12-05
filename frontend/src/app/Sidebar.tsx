@@ -15,6 +15,7 @@ function Item({ item, badge }: { item: NavItem; badge?: number }) {
     <NavLink
       to={item.to}
       end={item.to === '/'}
+      data-tour={item.to}
       className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
     >
       <Icon path={item.icon} size={16} />
@@ -27,7 +28,7 @@ function Item({ item, badge }: { item: NavItem; badge?: number }) {
 export function Sidebar({ badges = {}, open = false }: Props) {
   return (
     <nav id="sideNav" className={open ? 'sidebar open' : 'sidebar'} aria-label="Sidebar">
-      <ButtonLink to="/surveys/new" variant="primary" icon={icons.plus} block>
+      <ButtonLink to="/surveys/new" variant="primary" icon={icons.plus} block data-tour="create-survey">
         Create survey
       </ButtonLink>
       {mainNav.map((item) => (

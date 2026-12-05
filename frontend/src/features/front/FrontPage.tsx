@@ -15,6 +15,7 @@ import {
 } from '../../components/ui';
 import { dayDate } from '../results/format';
 import { useFeatureFlag } from '../settings/featureFlags';
+import { FirstVisitTour } from '../onboarding/IntroTour';
 import { LatestSplit } from './LatestSplit';
 import { PerformancePanel } from './PerformancePanel';
 import { WelcomeBanner } from './WelcomeBanner';
@@ -159,6 +160,15 @@ function ArticleCard({ id, title, items }: { id: string; title: string; items: A
 }
 
 export function FrontPage() {
+  return (
+    <>
+      <FirstVisitTour />
+      <Dashboard />
+    </>
+  );
+}
+
+function Dashboard() {
   const [showNews] = useFeatureFlag('newsAndInspiration');
   const [surveys, setSurveys] = useState<SurveyListItem[] | null>(null);
   const [failed, setFailed] = useState(false);

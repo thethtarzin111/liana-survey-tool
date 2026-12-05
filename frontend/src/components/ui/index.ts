@@ -44,7 +44,7 @@ export { InfoTip } from './InfoTip';
 export { ActionMenu, type MenuAction } from './Menu';
 export { Avatar, initials } from './Avatar';
 export { Switch } from './Switch';
-export { ConfirmDialog } from './Dialog';
+export { ConfirmDialog, trapTab } from './Dialog';
 export { ToastProvider, useToast, TOAST_MS } from './Toast';
 export { Table, type Column } from './Table';
 export { icons } from './icons';
