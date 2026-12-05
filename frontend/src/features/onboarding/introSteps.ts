@@ -1,16 +1,8 @@
 import { icons } from '../../components/ui';
-
-export type IntroStep = {
-  id: string;
-  title: string;
-  text: string;
-  icon: string;
-  /** The data-tour value of the element the step points at (the sidebar's). None: centred. */
-  target?: string;
-};
+import type { TourStep } from './Tour';
 
 /** The getting-started tour: shown once on the front page, and any time from Support. */
-export const INTRO_STEPS: IntroStep[] = [
+export const INTRO_STEPS: TourStep[] = [
   {
     id: 'welcome',
     title: 'Welcome to LianaSurvey',

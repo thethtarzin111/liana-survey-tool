@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
 
+// These tests are about creating surveys, not the page tips: mark the tips seen so they don't open.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const tips of ['create', 'editor', 'live']) localStorage.setItem(`lianasurvey.tips.${tips}`, 'seen');
+  });
+});
+
 test('start from scratch with the keyboard, save a draft, and reopen it', async ({ page }) => {
   await page.goto('/surveys/new');
   const card = page.getByRole('button', { name: /^Start from scratch/ });

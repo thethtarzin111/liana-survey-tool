@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, type SurveyType } from '../../api/client';
 import { PageHeader } from '../../components/PageHeader';
+import { usePageTips } from '../onboarding/Tour';
+import { CREATE_TIPS } from '../onboarding/pageTips';
 import { Button, OptionCard, useToast } from '../../components/ui';
 import { surveyTypes } from './surveyTypes';
 import './builder.css';
@@ -15,6 +17,7 @@ export function CreateSurveyPage() {
   const active = useRef(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const tips = usePageTips('create', CREATE_TIPS);
 
   useEffect(() => {
     active.current = true;
@@ -52,7 +55,9 @@ export function CreateSurveyPage() {
       <PageHeader
         title="What do you want to find out?"
         description="Pick a type. The scales are standard, so results stay comparable over time."
+        tips={tips.button}
       />
+      {tips.tour}
       {error ? <p className="survey-error" role="alert">{error}</p> : null}
       <section className="survey-types" aria-label="Survey types" aria-busy={saving}>
         {surveyTypes.map((option) => (
@@ -62,6 +67,7 @@ export function CreateSurveyPage() {
             icon={option.icon}
             description={<><strong>Use this when</strong> {option.useWhen}</>}
             disabled={saving}
+            tourId={`type-${option.type}`}
             onClick={() => void choose(option.type)}
           >
             <span className="survey-type-detail">{option.detail}</span>

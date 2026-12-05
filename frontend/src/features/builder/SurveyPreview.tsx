@@ -126,7 +126,7 @@ function Description({ text }: { text: string }) {
 
 function Panel({ tabs, children }: { tabs?: ReactNode; children: ReactNode }) {
   return (
-    <section className="preview-panel card" aria-label="Preview">
+    <section className="preview-panel card" aria-label="Preview" data-tour="preview">
       <div className="preview-head">
         <h2>Preview</h2>
         <p>This is how respondents will see your survey</p>

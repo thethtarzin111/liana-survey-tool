@@ -26,7 +26,7 @@ export function ShareLinkCard({ title, url }: { title: string; url: string }) {
   }, [qrUrl]);
 
   return (
-    <Card padded className="live-card">
+    <Card padded className="live-card" data-tour="share-link">
       <CardHeader title="Share outside email" />
       <p className="live-hint">
         Use the public link or QR code in social media posts, on your website or in automation steps. No login needed.

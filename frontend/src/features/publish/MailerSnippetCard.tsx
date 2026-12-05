@@ -104,7 +104,7 @@ export function MailerSnippetCard({ surveyId }: { surveyId: string }) {
           <div className="snippet-box">
             <div className="snippet-box-header">
               <span className="field-label">HTML for your email</span>
-              <Button size="sm" disabled={!current} onClick={() => current && void copy(current.html)}>
+              <Button size="sm" disabled={!current} onClick={() => current && void copy(current.html)} data-tour="copy-snippet">
                 {copyState === 'copied' ? 'Copied' : 'Copy snippet'}
               </Button>
             </div>
