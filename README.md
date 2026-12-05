@@ -6,6 +6,8 @@ LianaMailer and LianaAutomation: marketers create a survey, send it in a
 newsletter or by link, and see NPS / CSAT results. "Contact me" requests can
 start a LianaAutomation flow.
 
+**Using LianaSurvey?** Read the [user guide](docs/user-guide/README.md).
+
 > **Status:** scaffolding only. Every page and service exists and starts, but
 > features are built one issue at a time. Uses demo data only
 > (Example Members Association, Anna Virtanen).
@@ -157,6 +159,7 @@ the commands from the `Makefile` by hand. CI uses the same native tools and Make
 | `backend/infra/` | Postgres init, RabbitMQ and deployment config |
 | `design/` | Prototype snapshot and design tokens (reference only) |
 | `docs/` | Architecture, API, data model, integrations, GDPR, handoff to Liana |
+| `docs/user-guide/` | User guide for marketers using LianaSurvey |
 | `tests/e2e/` | Playwright tests against the running stack |
 
 ## Working agreement
