@@ -68,9 +68,9 @@ export function PublishDialog({ survey, onClose, beforePublish }: Props) {
 
 /** Edit pages: Publish for drafts, Share for live surveys. */
 export function PublishActions({ survey, onPublish }: { survey: Survey; onPublish: () => void }) {
-  if (survey.status === 'draft') return <Button variant="primary" onClick={onPublish}>Publish</Button>;
+  if (survey.status === 'draft') return <Button variant="primary" onClick={onPublish} data-tour="publish">Publish</Button>;
   if (survey.status === 'live') {
-    return <ButtonLink to={`/surveys/${encodeURIComponent(survey.id)}/live`} variant="secondary">Share</ButtonLink>;
+    return <ButtonLink to={`/surveys/${encodeURIComponent(survey.id)}/live`} variant="secondary" data-tour="publish">Share</ButtonLink>;
   }
   return null;
 }

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError, type Survey } from '../../api/client';
 import { PageHeader } from '../../components/PageHeader';
+import { usePageTips } from '../onboarding/Tour';
+import { LIVE_TIPS } from '../onboarding/pageTips';
 import { ButtonLink, Card, CardHeader } from '../../components/ui';
 import { ANSWERS, type OneTapType } from './answers';
 import { MailerSnippetCard } from './MailerSnippetCard';
@@ -14,6 +16,7 @@ export function LivePage() {
   const { id = '' } = useParams();
   const [survey, setSurvey] = useState<Survey | null>(null);
   const [loadError, setLoadError] = useState<'not-found' | 'failed' | null>(null);
+  const tips = usePageTips('live', LIVE_TIPS);
 
   useEffect(() => {
     let active = true;
@@ -51,6 +54,7 @@ export function LivePage() {
       <PageHeader
         title={`${survey.title} is live`}
         description="Share the link to start collecting answers."
+        tips={tips.button}
         actions={
           <div className="live-actions">
             <ButtonLink to={`/results?survey=${encodeURIComponent(survey.id)}`} variant="secondary">See results</ButtonLink>
@@ -59,6 +63,7 @@ export function LivePage() {
           </div>
         }
       />
+      {tips.tour}
       <div className="live-columns">
         <div className="live-layout">
           <MailerSnippetCard surveyId={survey.id} />

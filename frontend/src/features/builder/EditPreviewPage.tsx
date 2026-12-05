@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ApiError, api, type Question, type QuestionInput, type QuestionKind, type ReaderOptions, type Survey, type SurveyType } from '../../api/client';
 import { PageHeader } from '../../components/PageHeader';
+import { usePageTips } from '../onboarding/Tour';
+import { EDITOR_TIPS } from '../onboarding/pageTips';
 import { PublishActions, PublishDialog } from '../publish/PublishDialog';
 import { SaveAsTemplateButton } from '../templates/SaveAsTemplateButton';
 import { Button, ButtonLink, Card, Checkbox, InfoTip, Select, TextArea, TextField, useToast } from '../../components/ui';
@@ -155,6 +157,7 @@ export function EditPreviewPage({ survey, onSaved }: { survey: Survey; onSaved: 
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
+  const tips = usePageTips('editor', EDITOR_TIPS);
   const [publishing, setPublishing] = useState(false);
   const savingRef = useRef(false);
   const mounted = useRef(true);
@@ -261,15 +264,17 @@ export function EditPreviewPage({ survey, onSaved }: { survey: Survey; onSaved: 
     <>
       <PageHeader
         title="Edit and preview"
+        tips={tips.button}
         actions={
           <div className="survey-builder-actions">
             <ButtonLink to="/surveys/new" variant="ghost">Cancel</ButtonLink>
             <SaveAsTemplateButton surveyId={survey.id} title={name.trim() || survey.title} beforeSave={() => saveChanges(true)} />
-            <Button type="submit" form={formId} loading={saving}>{texts.button}</Button>
+            <Button type="submit" form={formId} loading={saving} data-tour="save">{texts.button}</Button>
             <PublishActions survey={survey} onPublish={() => setPublishing(true)} />
           </div>
         }
       />
+      {tips.tour}
       <PublishDialog
         survey={publishing ? { id: survey.id, title: name.trim() || survey.title } : null}
         onClose={() => setPublishing(false)}
@@ -277,7 +282,7 @@ export function EditPreviewPage({ survey, onSaved }: { survey: Survey; onSaved: 
       />
       <div className="edit-layout">
       <form id={formId} onSubmit={saveDraft} noValidate>
-        <Card padded className="edit-settings">
+        <Card padded className="edit-settings" data-tour="edit-settings">
           <section aria-label="Settings" className="edit-settings-body">
             <TextField
               label="Name (only you see this)"

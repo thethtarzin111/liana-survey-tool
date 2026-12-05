@@ -1,8 +1,26 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { FirstVisitTour, IntroTour, placeNextTo } from './IntroTour';
+import { FirstVisitTour, IntroTour } from './IntroTour';
 import { INTRO_STEPS } from './introSteps';
 
+/** Puts the sidebar targets on the page, 200px wide down the left side. */
+function renderTargets() {
+  const targets = [...new Set(INTRO_STEPS.flatMap((s) => (s.target ? [s.target] : [])))];
+  targets.forEach((target, i) => {
+    const el = document.createElement('a');
+    el.dataset.tour = target;
+    el.getBoundingClientRect = () => ({ top: 100 + 40 * i, left: 16, width: 200, height: 36, right: 216, bottom: 136 + 40 * i, x: 16, y: 100 + 40 * i, toJSON: () => ({}) });
+    document.body.append(el);
+  });
+  return () => document.querySelectorAll('[data-tour]').forEach((el) => el.remove());
+}
+
+// The tour points at the sidebar, which these tests don't render: put its targets on the page.
+let removeTargets: () => void;
+beforeEach(() => {
+  removeTargets = renderTargets();
+});
 afterEach(() => {
+  removeTargets();
   vi.restoreAllMocks();
   localStorage.clear();
 });
@@ -69,20 +87,7 @@ test('reopening starts from the first step again', () => {
   expect(screen.getByRole('dialog', { name: INTRO_STEPS[0].title })).toBeInTheDocument();
 });
 
-/** Puts the sidebar targets on the page, 200px wide down the left side. */
-function renderTargets() {
-  const targets = [...new Set(INTRO_STEPS.flatMap((s) => (s.target ? [s.target] : [])))];
-  targets.forEach((target, i) => {
-    const el = document.createElement('a');
-    el.dataset.tour = target;
-    el.getBoundingClientRect = () => ({ top: 100 + 40 * i, left: 16, width: 200, height: 36, right: 216, bottom: 136 + 40 * i, x: 16, y: 100 + 40 * i, toJSON: () => ({}) });
-    document.body.append(el);
-  });
-  return () => document.querySelectorAll('[data-tour]').forEach((el) => el.remove());
-}
-
 test('each step with a target opens next to it and highlights it', () => {
-  const cleanup = renderTargets();
   render(<IntroTour open onClose={() => {}} />);
   // The welcome step has no target: centred, nothing highlighted.
   expect(dialog()).not.toHaveClass('pointing');
@@ -96,32 +101,12 @@ test('each step with a target opens next to it and highlights it', () => {
     expect(box.style.left).toBe(`${target.right + 4 + 16}px`);
     expect((document.querySelector('.tour-spotlight') as HTMLElement).style.top).toBe(`${target.top - 4}px`);
   }
-  cleanup();
 });
 
 test('a step whose target is hidden (the sidebar drawer on narrow screens) is centred', () => {
-  const cleanup = renderTargets();
   document.querySelectorAll<HTMLElement>('[data-tour]').forEach((el) => (el.style.visibility = 'hidden'));
   render(<IntroTour open onClose={() => {}} />);
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   expect(screen.getByRole('dialog', { name: INTRO_STEPS[1].title })).not.toHaveClass('pointing');
   expect(document.querySelector('.tour-spotlight')).toBeNull();
-  cleanup();
-});
-
-test('placeNextTo keeps the box inside the window and the arrow on the target', () => {
-  const view = { width: 1280, height: 800 };
-  expect(placeNextTo({ top: 300, left: 10, width: 200, height: 40 }, { width: 480, height: 240 }, view)).toEqual({
-    top: 200,
-    left: 226,
-    arrow: 120,
-  });
-  // Near the bottom: moved up, the arrow follows the target.
-  expect(placeNextTo({ top: 740, left: 10, width: 200, height: 40 }, { width: 480, height: 240 }, view)).toEqual({
-    top: 544,
-    left: 226,
-    arrow: 216,
-  });
-  // No room on the right: centred instead.
-  expect(placeNextTo({ top: 300, left: 10, width: 200, height: 40 }, { width: 480, height: 240 }, { width: 600, height: 800 })).toBeNull();
 });

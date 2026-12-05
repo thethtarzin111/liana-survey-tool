@@ -24,10 +24,22 @@
   outline: 2px solid var(--color-brand); box-shadow: 0 0 0 9999px var(--color-dialog-scrim);
   transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease;
 }
-.tour.pointing { position: fixed; margin: 0; transition: top 0.2s ease; }
+.tour.pointing { position: fixed; margin: 0; transition: top 0.2s ease, left 0.2s ease; }
+/* The arrow on the side facing the target, at --tour-arrow along that side. */
 .tour.pointing::before {
-  content: ''; position: absolute; left: -7px; top: calc(var(--tour-arrow) - 7px);
-  width: 14px; height: 14px; background: var(--color-surface); transform: rotate(45deg);
-  box-shadow: -2px 2px 3px rgb(0 0 0 / 6%);
+  content: ''; position: absolute; width: 14px; height: 14px; background: var(--color-surface); transform: rotate(45deg);
 }
+.tour[data-side='right']::before { left: -7px; top: calc(var(--tour-arrow) - 7px); }
+.tour[data-side='left']::before { right: -7px; top: calc(var(--tour-arrow) - 7px); }
+.tour[data-side='bottom']::before { top: -7px; left: calc(var(--tour-arrow) - 7px); }
+.tour[data-side='top']::before { bottom: -7px; left: calc(var(--tour-arrow) - 7px); }
 @media (prefers-reduced-motion: reduce) { .tour-spotlight, .tour.pointing { transition: none; } }
+
+/* The page's "Show tips" button, beside its title. */
+.page-title-row { display: flex; align-items: center; gap: 6px; }
+.page-tips-button { color: var(--color-text-muted); }
+.support-page { display: flex; flex-direction: column; gap: 16px; }
+.support-page .page-header { margin-bottom: 0; }
+.support-note { margin: 0 0 16px; color: var(--color-text-muted); }
+.support-tips + .support-tips { margin-top: 20px; }
+.support-tips h3 { margin: 0 0 10px; font-size: var(--text-section); font-weight: 600; }
