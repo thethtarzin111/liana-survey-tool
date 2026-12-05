@@ -16,3 +16,18 @@
 .support-steps strong { display: block; }
 .support-steps p { margin: 2px 0 0; line-height: 1.5; color: var(--color-text-muted); }
 .support-tour-actions { margin-top: 16px; }
+
+/* Pointing at a sidebar item: the spotlight's shadow dims the page, the tour box sits beside it. */
+.tour-scrim.pointing { background: transparent; }
+.tour-spotlight {
+  position: fixed; border-radius: var(--radius-nav); pointer-events: none;
+  outline: 2px solid var(--color-brand); box-shadow: 0 0 0 9999px var(--color-dialog-scrim);
+  transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease;
+}
+.tour.pointing { position: fixed; margin: 0; transition: top 0.2s ease; }
+.tour.pointing::before {
+  content: ''; position: absolute; left: -7px; top: calc(var(--tour-arrow) - 7px);
+  width: 14px; height: 14px; background: var(--color-surface); transform: rotate(45deg);
+  box-shadow: -2px 2px 3px rgb(0 0 0 / 6%);
+}
+@media (prefers-reduced-motion: reduce) { .tour-spotlight, .tour.pointing { transition: none; } }

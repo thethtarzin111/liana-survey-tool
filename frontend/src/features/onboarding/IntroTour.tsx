@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../components/Icon';
 import { Button, IconButton, TextButton, icons, trapTab } from '../../components/ui';
@@ -24,10 +24,40 @@ function saveTourSeen() {
   }
 }
 
+const GAP = 16; // between the target and the tour box, and from the window's edges
+const RING = 4; // highlight outline around the target
+
+type Box = { top: number; left: number; width: number; height: number };
+export type Placement = { top: number; left: number; arrow: number };
+
+/** The step's target, if it is on screen (the sidebar is a hidden drawer on narrow screens). */
+function findTarget(target: string | undefined): HTMLElement | null {
+  if (!target) return null;
+  const el = document.querySelector<HTMLElement>(`[data-tour="${target}"]`);
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  if (r.width === 0 || r.height === 0 || r.right <= 0 || r.left >= window.innerWidth) return null;
+  return getComputedStyle(el).visibility === 'hidden' ? null : el;
+}
+
+/**
+ * Puts the tour box to the right of the target, vertically centred on it but kept inside the
+ * window, with the arrow at the target's middle. Null when there is no room: then it is centred.
+ */
+export function placeNextTo(target: Box, box: { width: number; height: number }, view: { width: number; height: number }): Placement | null {
+  const left = target.left + target.width + GAP;
+  if (left + box.width > view.width - GAP) return null;
+  const middle = target.top + target.height / 2;
+  const top = Math.max(GAP, Math.min(middle - box.height / 2, view.height - box.height - GAP));
+  const arrow = Math.max(GAP, Math.min(middle - top, box.height - GAP));
+  return { top, left, arrow };
+}
+
 type Props = { open: boolean; onClose: () => void };
 
 /**
- * Step-by-step introduction to the app in a modal dialog. Focus starts on Next, stays inside the
+ * Step-by-step introduction to the app in a modal dialog. A step with a target dims the page
+ * around that element (in the sidebar) and opens next to it; otherwise the dialog is centred. Focus starts on Next, stays inside the
  * dialog, and goes back to where it was when the dialog closes. Escape, the ✕, the backdrop,
  * Skip tour and Done all close it.
  */
@@ -37,6 +67,36 @@ export function IntroTour({ open, onClose }: Props) {
   const textId = useId();
   const box = useRef<HTMLDivElement>(null);
   const next = useRef<HTMLButtonElement>(null);
+  const [spot, setSpot] = useState<Box | null>(null);
+  const [place, setPlace] = useState<Placement | null>(null);
+  const target = INTRO_STEPS[at]?.target;
+
+  // Point at the step's target; follow it when the window is resized or scrolled.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const update = () => {
+      const el = findTarget(target);
+      const dialogBox = box.current;
+      if (!el || !dialogBox) {
+        setSpot(null);
+        setPlace(null);
+        return;
+      }
+      const r = el.getBoundingClientRect();
+      const ring = { top: r.top - RING, left: r.left - RING, width: r.width + 2 * RING, height: r.height + 2 * RING };
+      const placed = placeNextTo(ring, dialogBox.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight });
+      setSpot(placed ? ring : null);
+      setPlace(placed);
+    };
+    findTarget(target)?.scrollIntoView?.({ block: 'nearest' });
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+    };
+  }, [open, target]);
 
   useEffect(() => {
     if (!open) return;
@@ -54,6 +114,9 @@ export function IntroTour({ open, onClose }: Props) {
   if (!open) return null;
 
   const step = INTRO_STEPS[at];
+  const boxStyle: CSSProperties | undefined = place
+    ? ({ top: place.top, left: place.left, '--tour-arrow': `${place.arrow}px` } as CSSProperties)
+    : undefined;
   const last = at === INTRO_STEPS.length - 1;
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -67,14 +130,22 @@ export function IntroTour({ open, onClose }: Props) {
 
   return createPortal(
     <div
-      className="dialog-scrim"
+      className={place ? 'dialog-scrim tour-scrim pointing' : 'dialog-scrim tour-scrim'}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
+      {spot ? (
+        <div
+          className="tour-spotlight"
+          aria-hidden="true"
+          style={{ top: spot.top, left: spot.left, width: spot.width, height: spot.height }}
+        />
+      ) : null}
       <div
         ref={box}
-        className="dialog tour"
+        className={place ? 'dialog tour pointing' : 'dialog tour'}
+        style={boxStyle}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
