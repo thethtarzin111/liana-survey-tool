@@ -11,8 +11,21 @@ test('front page loads the dashboard and the demo user through the API', async (
   await expect(account).toContainText('Example Members Association');
 });
 
+test('the getting-started tour opens on the first visit and stays closed', async ({ page }) => {
+  await page.goto('/');
+  const tour = page.getByRole('dialog', { name: 'Welcome to LianaSurvey' });
+  await expect(tour).toBeVisible();
+  await tour.getByRole('button', { name: 'Close the tour' }).click();
+  await expect(tour).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Overall statistics' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test('sidebar links open their pages', async ({ page }) => {
   await page.goto('/');
+  // A new browser is a first visit: close the tour, which covers the page.
+  await page.getByRole('button', { name: 'Close the tour' }).click();
   for (const name of ['Surveys', 'Results', 'Templates']) {
     await page.getByRole('link', { name, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
