@@ -685,6 +685,130 @@ paths:
         '200': { description: What was sent, content: { application/json: { schema: { $ref: '#/components/schemas/SegmentSendResult' } } } }
         '404': { description: 'Segment not found, or LianaAutomation not connected' }
         '409': { description: 'No channel chosen, connection not tested, or the LianaMailer API not set up on the server' }
+  /api/v1/integrations/lianamailer/settings:
+    get:
+      tags: [integrations]
+      summary: The rest period between surveys
+      responses:
+        '200': { description: The rule, content: { application/json: { schema: { $ref: '#/components/schemas/MailerRules' } } } }
+    put:
+      tags: [integrations]
+      summary: Change the rest period
+      description: >-
+        A contact who was asked (put on a send list), or who answered, any survey of the organisation
+        within `rest_days` is left out of new send lists. 0 turns it off; a contact never gets the same
+        survey twice either way.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [rest_days], properties: { rest_days: { type: integer, minimum: 0, maximum: 365 } } }
+      responses:
+        '200': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/MailerRules' } } } }
+        '422': { description: Not a whole number of days from 0 to 365 }
+  /api/v1/integrations/lianamailer/lists:
+    get:
+      tags: [integrations]
+      summary: The organisation's LianaMailer lists
+      responses:
+        '200':
+          description: Lists (getMailingLists)
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MailerList' } }
+        '409': { description: 'The LianaMailer API is not set up on the server (LIANAMAILER_API_*)' }
+        '502': { description: 'LianaMailer is down, rate limited or refused the call' }
+  /api/v1/integrations/lianamailer/surveys/{survey_id}/audience:
+    post:
+      tags: [integrations]
+      summary: Who on a LianaMailer list would get the survey
+      description: >-
+        Reads the list's contact ids from LianaMailer and compares them with the survey tool's own
+        history (send lists made here, and newsletter answers). Contacts who got this survey already,
+        or another one within the rest period, are left out. Nothing is made or recorded.
+      parameters:
+        - { name: survey_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ListChoice' }
+      responses:
+        '200': { description: The check, content: { application/json: { schema: { $ref: '#/components/schemas/AudienceCheck' } } } }
+        '404': { description: Survey or list not found }
+        '409': { description: 'The survey is not live, or the LianaMailer API is not set up' }
+        '422': { description: The list has more than 10000 contacts }
+        '502': { description: 'LianaMailer is down, rate limited or refused the call' }
+  /api/v1/integrations/lianamailer/surveys/{survey_id}/send-lists:
+    get:
+      tags: [integrations]
+      summary: The survey's send lists, newest first
+      parameters:
+        - { name: survey_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Send lists, with how many of the asked answered
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SendList' } }
+        '404': { description: Survey not found }
+    post:
+      tags: [integrations]
+      summary: Make a send list in LianaMailer
+      description: >-
+        As the audience check, then a new LianaMailer list ("Survey tool: <survey> – <list> (<date>)")
+        with the contacts who may get the survey (createMailingList, importJSONToMailingList), and
+        those contacts recorded as asked. Their email addresses are read from LianaMailer only to fill
+        the list: never stored or returned. Send the newsletter with the survey snippet to the new list.
+      parameters:
+        - { name: survey_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ListChoice' }
+      responses:
+        '201': { description: Made, content: { application/json: { schema: { $ref: '#/components/schemas/SendList' } } } }
+        '404': { description: Survey or list not found }
+        '409': { description: 'Nobody on the list can get the survey (or the contacts were just put on another send list), the survey is not live, or the API is not set up' }
+        '422': { description: The list has more than 10000 contacts }
+        '502': { description: 'LianaMailer failed; the send list is kept as failed and nobody is recorded as asked' }
+  /api/v1/integrations/lianamailer/send-lists/{send_list_id}:
+    delete:
+      tags: [integrations]
+      summary: Forget a send list that was not sent
+      description: >-
+        Its contacts no longer count as asked for the survey. The list in LianaMailer stays.
+        A list whose contacts have answered was sent and can't be forgotten, nor can one that
+        is still being made.
+      parameters:
+        - { name: send_list_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Forgotten }
+        '404': { description: Send list not found }
+        '409': { description: 'Contacts on the list have answered (so it was sent), or it is still being made' }
+  /api/v1/integrations/lianamailer/contact-history:
+    post:
+      tags: [integrations]
+      summary: Which surveys one contact was asked or answered
+      description: >-
+        By email address (looked up in LianaMailer with getRecipientByEmail, not stored) or by
+        LianaMailer contact id. POST, so the address is never in a URL or an access log.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string, maxLength: 254 }
+                contact_id: { type: string, maxLength: 20 }
+      responses:
+        '200': { description: The history, content: { application/json: { schema: { $ref: '#/components/schemas/ContactHistory' } } } }
+        '404': { description: LianaMailer has no contact with this address }
+        '422': { description: Not an email address or a numeric contact id }
+        '409': { description: 'The LianaMailer API is not set up on the server (LIANAMAILER_API_*)' }
+        '502': { description: 'LianaMailer is down, rate limited or refused the call' }
   /api/v1/integrations/events/{event_id}/retry:
     post:
       tags: [integrations]
@@ -1388,6 +1512,85 @@ components:
         skipped: { type: integer, minimum: 0, description: 'Deliberately not sent, e.g. LianaMailer does not know the contact' }
         failed: { type: integer, minimum: 0, description: In the sync log with Retry }
         remaining: { type: integer, minimum: 0, description: Members still waiting for the next call }
+    MailerRules:
+      type: object
+      required: [rest_days, set_up]
+      properties:
+        rest_days: { type: integer, minimum: 0, maximum: 365, description: 'Days a contact stays off new send lists after a survey; 0 = off' }
+        set_up: { type: boolean, description: The server has the LianaMailer API settings }
+    MailerList:
+      type: object
+      required: [id, name, members]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        members: { type: [integer, 'null'] }
+    ListChoice:
+      type: object
+      required: [list_id]
+      properties:
+        list_id: { type: integer, description: A LianaMailer list id }
+    AudienceCheck:
+      type: object
+      required: [survey_id, list_id, list_name, rest_days, members, this_survey, recently, eligible, recent_surveys]
+      properties:
+        survey_id: { type: string, format: uuid }
+        list_id: { type: integer }
+        list_name: { type: string }
+        rest_days: { type: integer }
+        members: { type: integer, description: Contacts on the list }
+        this_survey: { type: integer, description: Got this survey already (asked or answered) }
+        recently: { type: integer, description: Asked or answered another survey within rest_days }
+        eligible: { type: integer, description: Would get the survey }
+        recent_surveys:
+          type: array
+          description: The survey each recently surveyed contact last had, most contacts first
+          items:
+            type: object
+            required: [survey_id, title, contacts]
+            properties:
+              survey_id: { type: string, format: uuid }
+              title: { type: string }
+              contacts: { type: integer }
+    SendList:
+      type: object
+      required: [id, survey_id, source_list_id, source_list_name, list_id, list_name, members, this_survey, recently, no_email, invited, answered, rest_days, status, last_error, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        survey_id: { type: string, format: uuid }
+        source_list_id: { type: integer }
+        source_list_name: { type: string }
+        list_id: { type: [integer, 'null'], description: The list made in LianaMailer }
+        list_name: { type: string }
+        members: { type: integer }
+        this_survey: { type: integer }
+        recently: { type: integer }
+        no_email: { type: integer, description: Left out because LianaMailer has no email address for them }
+        invited: { type: integer, description: Put on the list and recorded as asked }
+        answered: { type: integer, description: Of the invited, how many answered the survey }
+        rest_days: { type: integer }
+        status: { type: string, enum: [filling, ready, failed] }
+        last_error: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+    ContactHistory:
+      type: object
+      required: [contact_id, contact, rest_days, rest_until, surveys]
+      properties:
+        contact_id: { type: string }
+        contact: { type: string, description: 'Shortened, e.g. an…@example.com, or the contact id' }
+        rest_days: { type: integer }
+        rest_until: { type: [string, 'null'], format: date-time, description: Until then the contact is left out of new send lists }
+        surveys:
+          type: array
+          description: Latest first
+          items:
+            type: object
+            required: [survey_id, title, invited_at, answered_at]
+            properties:
+              survey_id: { type: string, format: uuid }
+              title: { type: string }
+              invited_at: { type: [string, 'null'], format: date-time }
+              answered_at: { type: [string, 'null'], format: date-time }
     SyncEvent:
       type: object
       required: [id, verb, contact, test, status, attempts, last_error, payload, liana_response, created_at, sent_at]

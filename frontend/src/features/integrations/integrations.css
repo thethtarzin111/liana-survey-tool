@@ -67,3 +67,14 @@
   font-size: var(--text-small);
 }
 .sync-details-label { margin: 8px 0 4px; font-size: var(--text-hint); font-weight: 600; }
+
+/* LianaMailer: rest period and a contact's surveys */
+.contacts { display: flex; flex-direction: column; gap: 14px; padding-top: 12px; border-top: 1px solid var(--color-row-line); }
+.contacts-title { margin: 0; font: 600 var(--text-section) var(--font-heading); color: var(--color-text); }
+.contacts-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.contacts-form > :first-child { flex: 1 1 240px; min-width: 0; }
+.contacts-form > p { flex-basis: 100%; margin: 0; }
+.contacts-lookup, .contacts-result { display: flex; flex-direction: column; gap: 8px; }
+.contacts-surveys { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: var(--text-body); }
+.contacts-surveys li { display: flex; flex-wrap: wrap; gap: 4px 10px; overflow-wrap: anywhere; }
+.contacts-surveys span { color: var(--color-text-muted); }

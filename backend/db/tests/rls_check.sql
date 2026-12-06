@@ -207,6 +207,37 @@ begin
   delete from responses where id = '00000000-0000-4000-8000-0000000003a1';
   perform set_config('app.tenant_id', '00000000-0000-4000-8000-0000000000ff', true);
 
+  -- 3i. LianaMailer send lists, survey invitations and contact rules are isolated.
+  perform set_config('app.tenant_id', '00000000-0000-4000-8000-000000000001', true);
+  insert into lianamailer_send_lists
+    (id, tenant_id, survey_id, source_list_id, source_list_name, list_name, rest_days)
+  values ('00000000-0000-4000-8000-0000000003b1', '00000000-0000-4000-8000-000000000001',
+          '00000000-0000-4000-8000-000000000201', 1, 'RLS check', 'RLS check', 30);
+  insert into survey_invitations (survey_id, tenant_id, contact_ref, send_list_id)
+  values ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000001',
+          'rls-check', '00000000-0000-4000-8000-0000000003b1');
+  insert into survey_contact_rules (tenant_id, rest_days)
+  values ('00000000-0000-4000-8000-000000000001', 30) on conflict do nothing;
+  perform set_config('app.tenant_id', '00000000-0000-4000-8000-0000000000ff', true);
+  select count(*) into n from lianamailer_send_lists;
+  if n <> 0 then raise exception 'RLS: other tenant sees % send lists', n; end if;
+  select count(*) into n from survey_invitations;
+  if n <> 0 then raise exception 'RLS: other tenant sees % survey invitations', n; end if;
+  select count(*) into n from survey_contact_rules;
+  if n <> 0 then raise exception 'RLS: other tenant sees % contact rules', n; end if;
+  begin
+    insert into survey_invitations (survey_id, tenant_id, contact_ref)
+    values ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000001',
+            'sneaky');
+    raise exception 'RLS: a survey invitation was added for another tenant';
+  exception when insufficient_privilege then
+    null; -- expected
+  end;
+  perform set_config('app.tenant_id', '00000000-0000-4000-8000-000000000001', true);
+  delete from lianamailer_send_lists where id = '00000000-0000-4000-8000-0000000003b1';
+  delete from survey_contact_rules where tenant_id = '00000000-0000-4000-8000-000000000001';
+  perform set_config('app.tenant_id', '00000000-0000-4000-8000-0000000000ff', true);
+
   -- 4. Writing a row for a different tenant is refused.
   begin
     insert into surveys (tenant_id, title, type)

@@ -75,7 +75,7 @@ export function SurveySettingsCard({ survey, onSaved }: { survey: Survey; onSave
   }
 
   return (
-    <Card padded className="live-card settings-card">
+    <Card padded className="live-card settings-card" data-tour="survey-settings">
       <CardHeader title="Survey settings" />
       <form className="settings-form" onSubmit={save} noValidate>
         <div className="settings-row">

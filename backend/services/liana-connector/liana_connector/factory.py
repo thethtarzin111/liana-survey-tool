@@ -2,11 +2,13 @@ from liana_survey_shared.config import Settings
 
 from .adapters.lianaautomation.adapter import LianaAutomationContactEvents
 from .adapters.lianamailer.directory import DEMO_HOST, DemoDirectory, LianaMailerDirectory, NotSetUp
+from .adapters.lianamailer.lists import DemoLists, LianaMailerLists, NoLists
 from .adapters.mock.adapter import MockContactEvents
 from .adapters.mock.mail import MockNotificationMail
 from .automation import secrets
 from .ports.contact_directory import ContactDirectory
 from .ports.contact_events import ContactEvents
+from .ports.mailing_lists import MailingLists
 from .ports.notification_mail import NotificationMail
 
 
@@ -21,6 +23,23 @@ def build_contact_directory(settings: Settings) -> ContactDirectory:
     if not (host and settings.lianamailer_api_user and settings.lianamailer_api_secret):
         return NotSetUp()
     return LianaMailerDirectory(
+        host,
+        settings.lianamailer_api_user,
+        settings.lianamailer_api_secret,
+        settings.lianamailer_api_realm,
+    )
+
+
+def build_mailing_lists(settings: Settings) -> MailingLists:
+    """LianaMailer lists from the same LIANAMAILER_API_* settings as the directory."""
+    host = settings.lianamailer_api_host.strip()
+    if host == DEMO_HOST:
+        if settings.auth_mode != "dev":
+            return NoLists("LIANAMAILER_API_HOST=demo only works in local development.")
+        return DemoLists()
+    if not (host and settings.lianamailer_api_user and settings.lianamailer_api_secret):
+        return NoLists()
+    return LianaMailerLists(
         host,
         settings.lianamailer_api_user,
         settings.lianamailer_api_secret,

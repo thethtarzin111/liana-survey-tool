@@ -78,12 +78,14 @@ type OptionCardProps = {
   disabled?: boolean;
   onClick: () => void;
   children?: ReactNode;
+  /** Lets a page tour point at this card (data-tour). */
+  tourId?: string;
 };
 
 /** Big clickable card, e.g. the survey type picker ("Thumbs rating", "NPS"…). */
-export function OptionCard({ title, description, icon, selected, disabled, onClick, children }: OptionCardProps) {
+export function OptionCard({ title, description, icon, selected, disabled, onClick, children, tourId }: OptionCardProps) {
   return (
-    <button type="button" className="option-card" aria-pressed={selected} disabled={disabled} onClick={onClick}>
+    <button type="button" className="option-card" aria-pressed={selected} disabled={disabled} onClick={onClick} data-tour={tourId}>
       {icon ? <IconCircle icon={icon} size={48} /> : null}
       <span className="option-title">{title}</span>
       {description ? <span className="option-text">{description}</span> : null}

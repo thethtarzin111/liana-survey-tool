@@ -6,6 +6,7 @@ import { Badge, Button, ButtonLink, Card, ConfirmDialog, Switch, type BadgeTone 
 import { ConnectWizard } from './ConnectWizard';
 import { SEND_OPTIONS, errorText, when } from './liana';
 import { SyncLog } from './SyncLog';
+import { ContactLookup, RestPeriod } from './SurveyContacts';
 import './integrations.css';
 
 const STATUS: Record<LianaConnection['status'], { label: string; tone: BadgeTone }> = {
@@ -200,11 +201,20 @@ function LianaMailerCard({ apiSetUp }: { apiSetUp: boolean }) {
           : 'Contact lookup: not set up. Events for newsletter readers wait in the sync log as failed until the server has the LianaMailer API settings (LIANAMAILER_API_HOST, _USER, _SECRET); then press Retry.'}
       </p>
       <p className="integrations-hint">
-        Open a live survey and copy its <strong>newsletter snippet</strong>.
+        Open a live survey and copy its <strong>newsletter snippet</strong>. Under <strong>Send through
+        LianaMailer</strong> it makes a list for the survey without contacts who got it already or another survey
+        recently.
       </p>
       <div>
         <ButtonLink to="/surveys">Choose a survey</ButtonLink>
       </div>
+      {apiSetUp ? (
+        <div className="contacts">
+          <h3 className="contacts-title">Who gets which survey</h3>
+          <RestPeriod />
+          <ContactLookup />
+        </div>
+      ) : null}
     </Card>
   );
 }

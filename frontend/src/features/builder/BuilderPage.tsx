@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, api, type Question, type Survey } from '../../api/client';
 import { PageHeader } from '../../components/PageHeader';
+import { usePageTips } from '../onboarding/Tour';
+import { EDITOR_TIPS } from '../onboarding/pageTips';
 import { Button, ButtonLink, Card, Disclosure, TextArea, TextField, useToast } from '../../components/ui';
 import { BrandingFields } from './BrandingFields';
 import { FORMAT_HINT } from './FormattedText';
@@ -58,6 +60,7 @@ export function BuilderPage() {
   const [loadError, setLoadError] = useState<'not-found' | 'failed' | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [saveError, setSaveError] = useState('');
+  const tips = usePageTips('editor', EDITOR_TIPS);
   const [isSaving, setIsSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -146,15 +149,17 @@ export function BuilderPage() {
       <PageHeader
         title="Build your survey"
         description="Write your own questions and pick an answer type for each. Short surveys get more answers."
+        tips={survey ? tips.button : undefined}
         actions={survey ? (
           <div className="survey-builder-actions">
             <ButtonLink to="/surveys/new" variant="ghost">Cancel</ButtonLink>
             <SaveAsTemplateButton surveyId={survey.id} title={title.trim() || survey.title} beforeSave={() => saveChanges(true)} />
-            <Button type="submit" form="survey-details-form" loading={isSaving}>{saveTexts(survey.status).button}</Button>
+            <Button type="submit" form="survey-details-form" loading={isSaving} data-tour="save">{saveTexts(survey.status).button}</Button>
             <PublishActions survey={survey} onPublish={() => setPublishing(true)} />
           </div>
         ) : undefined}
       />
+      {survey ? tips.tour : null}
       <PublishDialog
         survey={publishing && survey ? { id: survey.id, title: title.trim() || survey.title } : null}
         onClose={() => setPublishing(false)}
@@ -174,7 +179,7 @@ export function BuilderPage() {
         <div className="edit-layout">
         <div className="survey-builder">
         <form id="survey-details-form" className="survey-builder-form" onSubmit={saveDraft} noValidate>
-          <Card padded className="survey-details-card">
+          <Card padded className="survey-details-card" data-tour="edit-settings">
             <TextField
               label="Survey title"
               required
