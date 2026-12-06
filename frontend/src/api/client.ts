@@ -107,6 +107,17 @@ export const api = {
     getJson<SyncEvent[]>(`${INTEGRATIONS}/liana-automation/events${status ? `?status=${status}` : ''}`),
   retrySyncEvent: (id: string) => send<SyncEvent>('POST', `${INTEGRATIONS}/events/${encodeURIComponent(id)}/retry`),
   disconnectLiana: () => send<void>('DELETE', `${INTEGRATIONS}/liana-automation`),
+  mailerRules: () => getJson<MailerRules>(`${MAILER}/settings`),
+  saveMailerRules: (restDays: number) => send<MailerRules>('PUT', `${MAILER}/settings`, { rest_days: restDays }),
+  mailerLists: () => getJson<MailerList[]>(`${MAILER}/lists`),
+  checkAudience: (surveyId: string, listId: number) =>
+    send<AudienceCheck>('POST', `${MAILER}/surveys/${encodeURIComponent(surveyId)}/audience`, { list_id: listId }),
+  makeSendList: (surveyId: string, listId: number) =>
+    send<SendList>('POST', `${MAILER}/surveys/${encodeURIComponent(surveyId)}/send-lists`, { list_id: listId }),
+  sendLists: (surveyId: string) => getJson<SendList[]>(`${MAILER}/surveys/${encodeURIComponent(surveyId)}/send-lists`),
+  forgetSendList: (id: string) => send<void>('DELETE', `${MAILER}/send-lists/${encodeURIComponent(id)}`),
+  contactHistory: (lookup: { email: string } | { contact_id: string }) =>
+    send<ContactHistory>('POST', `${MAILER}/contact-history`, lookup),
   /** Everything the Results overview shows for one survey. 400 for an unknown segment, 404 for an unknown survey. */
   overview: (surveyId: string, segment = 'all') =>
     getJson<SurveyOverview>(
@@ -407,6 +418,57 @@ export type CommentInsights = {
 };
 
 const INTEGRATIONS = '/api/v1/integrations';
+const MAILER = `${INTEGRATIONS}/lianamailer`;
+
+/** The rest period: days a contact stays off new send lists after a survey (0 = off). */
+export type MailerRules = { rest_days: number; set_up: boolean };
+
+export type MailerList = { id: number; name: string; members: number | null };
+
+/** Who on a LianaMailer list would get a survey, and why the others would not. */
+export type AudienceCheck = {
+  survey_id: string;
+  list_id: number;
+  list_name: string;
+  rest_days: number;
+  members: number;
+  /** Got this survey already. */
+  this_survey: number;
+  /** Asked or answered another survey within the rest period. */
+  recently: number;
+  eligible: number;
+  recent_surveys: { survey_id: string; title: string; contacts: number }[];
+};
+
+/** A list the survey tool made in LianaMailer for one survey. */
+export type SendList = {
+  id: string;
+  survey_id: string;
+  source_list_id: number;
+  source_list_name: string;
+  list_id: number | null;
+  list_name: string;
+  members: number;
+  this_survey: number;
+  recently: number;
+  no_email: number;
+  invited: number;
+  /** Of the invited contacts, how many answered. */
+  answered: number;
+  rest_days: number;
+  status: 'filling' | 'ready' | 'failed';
+  last_error: string | null;
+  created_at: string;
+};
+
+export type ContactHistory = {
+  contact_id: string;
+  /** Shortened address, e.g. an…@example.com. */
+  contact: string;
+  rest_days: number;
+  rest_until: string | null;
+  surveys: { survey_id: string; title: string; invited_at: string | null; answered_at: string | null }[];
+};
 
 export type LianaSendSettings = { answers: boolean; contact_requests: boolean; themes: boolean };
 

@@ -10,8 +10,69 @@ system only publishes messages to RabbitMQ.
 | Contact id → email address | Connector → LianaMailer `POST /api/v1/getRecipient` (HMAC) | `LIANAMAILER_API_*` on the server |
 | Newsletter answers → LianaAutomation | `AnswerRecorded` message (worker) → connector → `survey_answered` event, identified by email | Through each organisation's connection; anonymous answers are listed as "Not sent" |
 | "New responses" emails to a survey's owner | `NewResponsesDigest` message (worker → connector) → `NotificationMail` port | Mock adapter (logs the email). No real mail adapter yet |
-| Send surveys through LianaMailer API | `MailDelivery` port + LianaMailer adapter | Placeholder. No LianaMailer API docs yet |
+| Send lists without repeat surveys (LianaMailer) | A live survey's "Send through LianaMailer" → connector → LianaMailer `getMailingListMembers`, `getRecipientList`, `createMailingList`, `importJSONToMailingList` (`MailingLists` port) | `LIANAMAILER_API_*` on the server; see "Who gets which survey" below |
+| Sending the newsletter itself through the API | LianaMailer v2 `deliveries/batch-send` | Not started: the marketer sends the newsletter to the send list in LianaMailer |
 | Save answers to contact attributes | Through LianaAutomation or LianaMailer API | Not started |
+
+## Who gets which survey (LianaMailer send lists)
+
+Liana asked to know which contacts got which survey, and not to send surveys to the
+same people again and again. LianaMailer sends the newsletters, so the survey tool
+decides who is on the list and keeps the history:
+
+1. On a live survey's page, **Send through LianaMailer**: the admin chooses one of
+   the organisation's LianaMailer lists and presses **Check who gets it**.
+2. The connector reads the list's contact ids (`getMailingListMembers`) and compares
+   them with the survey tool's history. Left out are contacts who
+   - got this survey already: put on one of its send lists, or answered it from any
+     newsletter (`responses.contact_ref`), so nobody gets the same survey twice;
+   - were asked, or answered, any other survey within the organisation's **rest
+     period** (`survey_contact_rules.rest_days`, default 30 days; 0 = off).
+3. **Make send list in LianaMailer** creates a list named "Survey tool: <survey> –
+   <list> (<date>)" and puts the remaining contacts on it: their addresses are read
+   with `getRecipientList` and imported with `importJSONToMailingList`, in batches of
+   1000, held in memory only. The contacts are recorded as asked
+   (`survey_invitations`) *before* LianaMailer is called, under a per-organisation
+   lock that reads the history again, so two send lists made at once (a double
+   click, two colleagues) never share contacts.
+4. The marketer sends the newsletter with the survey's snippet to that list.
+5. The card lists the survey's send lists: asked, answered, left out. **Not sent?
+   Forget it** removes a send list that was never used, so its contacts count as not
+   asked again (the list in LianaMailer stays). A list with answers was sent, so it
+   can't be forgotten, and neither can one still being made.
+
+On the Integrations page, the LianaMailer card has the rest period and **Find a
+contact's surveys**: an email address (looked up with `getRecipientByEmail`, not
+stored) or a contact id gives every survey the contact was asked or answered, and
+until when the rest period keeps them off new send lists.
+
+- Calls are spaced to four a second (the API's limit) by one throttle shared by
+  every request in the connector process; with several connector processes the
+  limit is per process. A list of more than 10000 contacts is refused for now,
+  since it is read and filled in one request: about 10 s to check and as long again
+  to make, so a proxy in front of the connector must allow requests of a minute.
+- If LianaMailer fails while the list is being made (or anything else goes wrong),
+  the send list is kept as "not finished" with the error, and nobody on it is
+  counted as asked. If the connector stops half way, the list shows as not finished
+  after 15 minutes but its contacts stay counted as asked, since they may be on the
+  list in LianaMailer: forget it if the newsletter was not sent. If it was only slow
+  and finishes after being forgotten, its contacts are recorded as asked again.
+- A list that failed half way may be partly filled in LianaMailer: the error says to
+  delete it there.
+- Making a large list holds one connector worker thread for 20 s or more, and other
+  LianaMailer calls queue behind it on the shared throttle. Fine for now; move it to
+  a background job together with lists over 10000 contacts.
+- Looking up an address: only a refusal from LianaMailer means "no such contact"; an
+  outage or rate limit is shown as an error.
+- The history only knows what went through the survey tool: a snippet pasted into a
+  newsletter sent to some other list shows up once its readers answer.
+- To check with Liana before production: that `importJSONToMailingList` puts existing
+  contacts on the list without changing their details or consents; and how
+  `getRecipientByEmail` answers an unknown address (treated as "not found").
+- Not built yet: reading which contacts a delivery actually reached
+  (`getDeliveryMembersConditionally` and the v3 delivery reports, whose documentation
+  we have not been able to read), sending the newsletter through the API, and lists of
+  more than 10000 contacts (a background job).
 
 ## "New responses" emails
 

@@ -32,6 +32,12 @@ Rules the code follows (R05):
 - **Mail scanners do not answer.** Opening an answer link saves nothing; the page
   saves the answer itself, so an email security scanner that opens every link
   never gives an answer, or sends one to LianaAutomation, in someone's name.
+- **Who gets which survey** (LianaMailer send lists): the survey tool records which
+  contact ids were asked which survey (`survey_invitations`), so nobody gets the same
+  survey twice or surveys too often. No email addresses: the addresses LianaMailer
+  gives to fill a send list are held in memory for that request only, never stored,
+  logged or returned. "Find a contact's surveys" looks a typed address up in
+  LianaMailer and does not keep it; the answer shows it shortened.
 - **Server settings stay on the server.** The LianaMailer API user and secret are
   environment variables (`LIANAMAILER_API_*`), never in the repo or the front end.
 - **Tenant isolation** with `tenant_id` and row-level security on every table,
@@ -47,6 +53,8 @@ Rules the code follows (R05):
 - Whether identifying newsletter answers needs more than the notice on the answer
   page (for example a line in the newsletter itself, or a consent in LianaMailer).
 - How long the e-mail addresses of contact requests are kept.
+- How long the survey history (`survey_invitations`) is kept. It is needed for the
+  rest period and to avoid repeat surveys; a year would cover the longest rest period.
 - How long answers are kept, and whether they are deleted or anonymised after that.
 - How a respondent's request to delete their answer reaches us.
 - Whether Liana's existing data processing agreement covers the survey tool.

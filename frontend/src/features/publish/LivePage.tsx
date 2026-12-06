@@ -6,6 +6,7 @@ import { usePageTips } from '../onboarding/Tour';
 import { LIVE_TIPS } from '../onboarding/pageTips';
 import { ButtonLink, Card, CardHeader } from '../../components/ui';
 import { ANSWERS, type OneTapType } from './answers';
+import { LianaMailerSendCard } from './LianaMailerSendCard';
 import { MailerSnippetCard } from './MailerSnippetCard';
 import { ShareLinkCard } from './ShareLinkCard';
 import { SurveySettingsCard } from './SurveySettingsCard';
@@ -67,6 +68,7 @@ export function LivePage() {
       <div className="live-columns">
         <div className="live-layout">
           <MailerSnippetCard surveyId={survey.id} />
+          <LianaMailerSendCard surveyId={survey.id} />
           <ShareLinkCard title={survey.title} url={survey.public_url} />
           {import.meta.env.DEV ? <TryAsReader survey={survey} /> : null}
         </div>
