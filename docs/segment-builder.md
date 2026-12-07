@@ -146,17 +146,20 @@ The seed (`backend/db/seed/seed.sql`) has a survey made to show the builder:
 
 - **80 newsletter readers** (LianaMailer contact ids 10101–10180) and 41 anonymous
   answers from the public link and the QR code. NPS +17.
-- **Results → Segment builder** suggests six segments. The rules are fixed and the
-  demo data is fixed, so these numbers are exact:
+- **Results → Segment builder** suggests six segments. The rules and the demo data
+  are fixed, so with the mock adapters (`INSIGHTS_WRITER` and `SEGMENTS_WRITER`
+  `mock`) these numbers are exact. Changing the mock theme writer's word lists, or a
+  real LLM, can change the themes and so the counts. The name on the card is the mock
+  writer's wording; the segment is its rule:
 
-  | Segment | Readers | Rule |
+  | Segment (rule) | Name on the card | Readers |
   |---|---|---|
-  | Detractors | 28 | answer group detractors |
-  | Promoters | 36 | answer group promoters |
-  | Detractors who chose "Price" | 14 | detractors + reason Price |
-  | Asked to be contacted | 9 | "Contact me" |
-  | Promoters who chose "Events" | 14 | promoters + reason Events |
-  | Detractors who chose "Communication" | 8 | detractors + reason Communication |
+  | Detractors | Unhappy | 28 |
+  | Promoters | Fans | 36 |
+  | Detractors who chose "Price" | Unhappy: Price | 14 |
+  | Asked to be contacted | Asked to be contacted | 9 |
+  | Promoters who chose "Events" | Fans: Events | 14 |
+  | Detractors who chose "Communication" | Unhappy: Communication | 8 |
 
   Out of 18 groups looked at, 3 were the same readers as a better one (a reason
   and the matching comment theme), and 9 were left out by the limit of six, for
@@ -165,8 +168,8 @@ The seed (`backend/db/seed/seed.sql`) has a survey made to show the builder:
   (the comments about member benefits, which the mock has no words for).
 - **Link segments** (the Segment filter at the top): the newsletter each reader came
   from: members 51 (NPS −6), volunteers 20 (+60), board 9 (−11). The 41 public-link
-  and QR answers show as "No segment" (+32), as real ones do. They filter Overview and Responses, and don't change the
-  segment builder.
+  and QR answers show as "No segment" (+32), as real ones do. Link segments filter
+  Overview and Responses, and don't change the segment builder.
 
 To send a saved segment locally (`npm run dev`, which uses the fake LianaMailer
 unless `LIANAMAILER_API_HOST` is set): on Integrations, connect LianaAutomation with

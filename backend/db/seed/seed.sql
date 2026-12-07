@@ -279,11 +279,10 @@ on conflict (id) do nothing;
 -- ---------------------------------------------------------------------------
 -- Showcase: "Member experience 2026", a live NPS survey made to show every part of
 -- Results at once (121 answers, 14 Sept - 30 Nov 2026). Written out answer by
--- answer, so what each tab shows is exact:
--- - Link segments (the Segment filter): the newsletter each reader came from: members
---   51 (NPS -6), volunteers 20 (+60), board 9 (-11). The 41 public-link and QR answers
---   show as "No segment" (+32), as real
---   ones do. NPS +17 overall.
+-- answer, so what each tab shows is exact (with the mock AI adapters):
+-- - Link segments (the Segment filter): the newsletter each reader came from:
+--   members 51 (NPS -6), volunteers 20 (+60), board 9 (-11). The 41 public-link and
+--   QR answers show as "No segment" (+32), as real ones do. NPS +17 overall.
 -- - AI segment builder: 80 newsletter readers (numeric LianaMailer contact ids) and
 --   41 anonymous answers from the public link and QR code. The builder suggests six
 --   segments: Detractors (28), Promoters (36), Detractors who chose "Price" (14),
