@@ -1,8 +1,11 @@
 # Results
 
 1. Go to **Results** and choose a survey.
-2. Use **Segment** to see all segments or one newsletter segment.
-3. Switch between **Overview**, **Responses** and **Comment insights**.
+2. Use **Audience** to see all answers or the answers from one newsletter audience
+   (the `seg` tag on the newsletter links).
+3. The **Segment builder** tab is something else: AI segments of readers to follow up in
+   LianaAutomation (see `docs/segment-builder.md`).
+4. Switch between **Overview**, **Responses** and **Comment insights**.
 
 Answers are counted as soon as they arrive, but the Results page shows them after you
 reload it.
@@ -11,7 +14,7 @@ reload it.
 
 - The headline score: NPS or CSAT, calculated automatically.
 - A chart for each question.
-- The trend over time and the split by segment.
+- The trend over time and the split by audience.
 
 ## Responses and CSV export
 

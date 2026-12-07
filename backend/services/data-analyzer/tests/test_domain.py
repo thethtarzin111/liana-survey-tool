@@ -8,7 +8,7 @@ from data_analyzer.domain import month_of, overview, score, segment_groups, stor
 def test_segment_groups_threshold():
     groups = segment_groups({"members": 5, "partners": 4, "volunteers": 3, "all": 6})
     assert [(g.value, g.label, g.answers) for g in groups] == [
-        ("none", "No segment", 6),
+        ("none", "No audience", 6),
         ("members", "Members", 5),
         ("other", "Other", 7),
     ]

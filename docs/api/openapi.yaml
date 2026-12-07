@@ -1013,7 +1013,8 @@ paths:
         Emails and phone numbers in comments are replaced with `[hidden]` in the same query, so
         `q`, `total` and paging only see the hidden text. `segment_label` is null when segments
         are off (see the overview); small segments are labelled "Other" and answers without a
-        segment "No segment". The contact reference and the link key are never returned.
+        segment "No audience" (link segments are called audiences on the Results page). The
+        contact reference and the link key are never returned.
       parameters:
         - { name: survey_id, in: path, required: true, schema: { type: string, format: uuid } }
         - name: segment
@@ -1732,7 +1733,9 @@ components:
               answers: { type: integer }
         by_segment:
           type: array
-          description: Main score per segment. Empty when there are fewer than 2 segments.
+          description: >-
+            Main score per segment (an audience on the Results page). Empty when there are
+            fewer than 2 segments.
           items:
             type: object
             required: [value, label, answers, score, counts]

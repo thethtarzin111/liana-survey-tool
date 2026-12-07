@@ -103,29 +103,29 @@ test('defaults to the survey in the URL, else the latest answer, else the newest
   expect(overviewCalls()).toEqual(['new-1?segment=all']);
 });
 
-test('tabs and segment live in the URL', async () => {
+test('tabs and audience live in the URL', async () => {
   overviews['nps-1'] = overview({ segments });
   renderPage('/results?survey=nps-1');
   fireEvent.click(await screen.findByRole('tab', { name: /Responses/ }));
   expect(location()).toBe('/results?survey=nps-1&tab=responses');
 
-  fireEvent.change(screen.getByLabelText('Segment'), { target: { value: 'members' } });
+  fireEvent.change(screen.getByLabelText('Audience'), { target: { value: 'members' } });
   expect(location()).toBe('/results?survey=nps-1&tab=responses&segment=members');
   await waitFor(() => expect(overviewCalls()).toContain('nps-1?segment=members'));
-  expect(screen.getByLabelText('Segment')).toHaveValue('members');
+  expect(screen.getByLabelText('Audience')).toHaveValue('members');
 
   fireEvent.click(screen.getByRole('tab', { name: /Overview/ }));
   expect(location()).toBe('/results?survey=nps-1&segment=members');
 });
 
-test('opening a link with a tab and segment shows that view', async () => {
+test('opening a link with a tab and audience shows that view', async () => {
   overviews['nps-1'] = overview({ segments });
   renderPage('/results?survey=nps-1&tab=responses&segment=guests');
   expect(await screen.findByRole('tab', { name: /Responses/ })).toHaveAttribute('aria-selected', 'true');
-  expect(screen.getByLabelText('Segment')).toHaveValue('guests');
+  expect(screen.getByLabelText('Audience')).toHaveValue('guests');
 });
 
-test('picking another survey resets the segment', async () => {
+test('picking another survey resets the audience', async () => {
   overviews['nps-1'] = overview({ segments });
   renderPage('/results?survey=nps-1&segment=members');
   await screen.findByRole('tab', { name: /Overview/ });
@@ -135,7 +135,7 @@ test('picking another survey resets the segment', async () => {
   await waitFor(() => expect(overviewCalls()).toContain('csat-1?segment=all'));
 });
 
-test('a segment the API refuses falls back to all segments', async () => {
+test('an audience the API refuses falls back to all audiences', async () => {
   fetchMock.mockImplementation(async (input) => {
     const url = new URL(String(input), 'http://localhost');
     if (url.pathname === '/api/v1/surveys') return Response.json(lists);
@@ -147,19 +147,19 @@ test('a segment the API refuses falls back to all segments', async () => {
   expect(location()).toBe('/results?survey=nps-1');
 });
 
-test.each([[[]], [segments.slice(0, 1)]])('segment filter hidden with fewer than 2 segments (%j)', async (few) => {
+test.each([[[]], [segments.slice(0, 1)]])('audience filter hidden with fewer than 2 audiences (%j)', async (few) => {
   overviews['nps-1'] = overview({ segments: few });
   renderPage('/results?survey=nps-1');
   await screen.findByRole('tab', { name: /Overview/ });
-  expect(screen.queryByLabelText('Segment')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Audience')).not.toBeInTheDocument();
 });
 
-test('segment filter lists all segments and the answers of each', async () => {
+test('audience filter lists all audiences and the answers of each', async () => {
   overviews['nps-1'] = overview({ segments });
   renderPage('/results?survey=nps-1');
-  const select = await screen.findByLabelText('Segment');
+  const select = await screen.findByLabelText('Audience');
   expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
-    'All segments',
+    'All audiences',
     'Members (8)',
     'Guests (6)',
   ]);
@@ -179,18 +179,18 @@ test('there is no status line under the survey picker', async () => {
   expect(screen.queryByText(/shared by link/i)).toBeNull();
 });
 
-test('the segment filter sits on the same row as the tabs', async () => {
+test('the audience filter sits on the same row as the tabs', async () => {
   overviews['nps-1'] = overview({ segments });
   renderPage('/results?survey=nps-1');
   const tablist = await screen.findByRole('tablist', { name: 'Results views' });
-  const select = screen.getByLabelText('Segment');
+  const select = screen.getByLabelText('Audience');
   const row = tablist.parentElement as HTMLElement;
   expect(row).toHaveClass('tabs-row');
   expect(row.contains(select)).toBe(true);
   expect(tablist.contains(select)).toBe(false);
 });
 
-test('the survey picker sits on the tab row, next to the segment filter', async () => {
+test('the survey picker sits on the tab row, next to the audience filter', async () => {
   overviews['nps-1'] = overview({ segments });
   renderPage('/results?survey=nps-1');
   const tablist = await screen.findByRole('tablist', { name: 'Results views' });
@@ -199,7 +199,7 @@ test('the survey picker sits on the tab row, next to the segment filter', async 
   expect(row).toHaveClass('tabs-row');
   expect(row.contains(picker)).toBe(true);
   expect(tablist.contains(picker)).toBe(false);
-  expect(row.contains(screen.getByLabelText('Segment'))).toBe(true);
+  expect(row.contains(screen.getByLabelText('Audience'))).toBe(true);
   expect(document.querySelector('.results-top')).toBeNull();
   // The label stays for screen readers only.
   expect(screen.getByText('Survey', { selector: '.results-picker-label' })).toHaveClass('visually-hidden');
@@ -222,7 +222,7 @@ describe('KPI cards per survey type', () => {
     expect(kpi('NPS')).toHaveTextContent('−33');
     expect(kpi('NPS')).toHaveTextContent('−5 since October');
     expect(kpi('Responses')).toHaveTextContent('12');
-    expect(kpi('Responses')).toHaveTextContent('all segments');
+    expect(kpi('Responses')).toHaveTextContent('all audiences');
     expect(kpi('Response rate')).toHaveTextContent('30%');
     expect(kpi('Response rate')).toHaveTextContent('12 of 40 viewed');
     expect(kpi('Promoters')).toHaveTextContent('33%');
@@ -289,14 +289,14 @@ describe('KPI cards per survey type', () => {
   });
 });
 
-test('response rate shows "—" and "Not available per segment" with a segment', async () => {
+test('response rate shows "—" and "Not available per audience" with an audience', async () => {
   overviews['nps-1'] = overview({ segments, response_rate: null });
   renderPage('/results?survey=nps-1&segment=members');
   await screen.findByText('Response rate');
   const card = screen.getByText('Response rate').closest('li') as HTMLElement;
   expect(card).toHaveTextContent('—');
-  expect(card).toHaveTextContent('Not available per segment');
-  expect(within(document.querySelector('.results-kpis') as HTMLElement).getByText('Responses').closest('li')).toHaveTextContent('segment: Members');
+  expect(card).toHaveTextContent('Not available per audience');
+  expect(within(document.querySelector('.results-kpis') as HTMLElement).getByText('Responses').closest('li')).toHaveTextContent('audience: Members');
 });
 
 test('response rate without views shows "—"', async () => {
@@ -361,7 +361,7 @@ test('the Responses tab shows the number of responses', async () => {
   expect(await screen.findByText('No responses yet')).toBeInTheDocument();
 });
 
-test('the segment applies to the Responses tab and survives, while a new survey resets search and group', async () => {
+test('the audience applies to the Responses tab and survives, while a new survey resets search and group', async () => {
   overviews['nps-1'] = overview({ segments });
   renderPage('/results?survey=nps-1&tab=responses&segment=members&q=slow&group=detractors');
   await screen.findByText('No responses match.');
@@ -373,7 +373,7 @@ test('the segment applies to the Responses tab and survives, while a new survey 
   expect(call?.searchParams.get('q')).toBe('slow');
   expect(call?.searchParams.get('group')).toBe('detractors');
 
-  fireEvent.change(screen.getByLabelText('Segment'), { target: { value: 'guests' } });
+  fireEvent.change(screen.getByLabelText('Audience'), { target: { value: 'guests' } });
   expect(location()).toBe('/results?survey=nps-1&tab=responses&segment=guests&q=slow&group=detractors');
 
   fireEvent.click(pickerButton());

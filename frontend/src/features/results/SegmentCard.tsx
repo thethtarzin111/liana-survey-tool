@@ -16,7 +16,7 @@ export function SegmentCard({ kind, rows }: { kind: Kind; rows: Row[] }) {
   const groups = groupsFor(kind);
   return (
     <Card className="results-card">
-      <h2 className="results-card-title">By segment</h2>
+      <h2 className="results-card-title">By audience</h2>
       <ul className="segment-rows">
         {shown.map((row) => {
           const parts = groups.map((g) => ({

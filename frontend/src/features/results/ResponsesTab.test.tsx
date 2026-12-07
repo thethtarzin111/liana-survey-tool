@@ -70,12 +70,12 @@ function renderTab(url = '/results?survey=s1&tab=responses', scale: 'nps' | 'thu
   );
 }
 
-test('rows newest first with ID, Received, Answer, Reason, Comment, Segment', async () => {
+test('rows newest first with ID, Received, Answer, Reason, Comment, Audience', async () => {
   pageRows = [row(2, { answer: 9, reason: 'Fast' }), row(1, { segment_label: null })];
   renderTab();
   const table = await screen.findByRole('table');
   const heads = within(table).getAllByRole('columnheader').map((h) => h.textContent);
-  expect(heads).toEqual(['ID', 'Received', 'Answer', 'Reason', 'Comment', 'Segment']);
+  expect(heads).toEqual(['ID', 'Received', 'Answer', 'Reason', 'Comment', 'Audience']);
   const rows = within(table).getAllByRole('row').slice(1);
   expect(rows[0]).toHaveTextContent('R-1002');
   expect(rows[0]).toHaveTextContent('9');
@@ -272,7 +272,7 @@ test('a late Load more failure from old filters is not shown under new ones', as
   expect(screen.queryByText('We couldn’t load more responses.')).not.toBeInTheDocument();
 });
 
-test('a refused segment recovers: Clear filters also resets the segment', async () => {
+test('a refused audience recovers: Clear filters also resets the audience', async () => {
   failWith = (u) => (u.searchParams.get('segment') ? 400 : null);
   renderTab('/results?survey=s1&tab=responses&segment=tiny');
   expect(await screen.findByText('No responses match.')).toBeInTheDocument();

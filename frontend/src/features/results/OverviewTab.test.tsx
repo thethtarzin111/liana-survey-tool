@@ -53,7 +53,7 @@ describe('OverviewTab extras', () => {
   it('shows trend and segments only when the data has them', () => {
     const { unmount } = renderTab(overview());
     expect(screen.queryByRole('heading', { name: /trend/i })).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'By segment' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'By audience' })).toBeNull();
     unmount();
     renderTab(
       overview({
@@ -65,7 +65,7 @@ describe('OverviewTab extras', () => {
       }),
     );
     expect(screen.getByRole('heading', { name: /trend/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'By segment' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'By audience' })).toBeInTheDocument();
   });
 
   it('custom surveys get an In short sentence from the numbers', () => {
@@ -107,7 +107,7 @@ describe('OverviewTab order', () => {
       heading('Top reasons'),
       heading(/trend/i),
       heading('Comment insights'),
-      heading('By segment'),
+      heading('By audience'),
       heading('Close the loop'),
     ]);
     const rows = container.querySelectorAll('.results-row');

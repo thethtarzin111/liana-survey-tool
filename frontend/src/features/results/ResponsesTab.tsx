@@ -193,7 +193,7 @@ export function ResponsesTab({ surveyId, segment, scale }: Props) {
             <caption className="visually-hidden">Responses, newest first</caption>
             <thead>
               <tr>
-                {['ID', 'Received', 'Answer', 'Reason', 'Comment', 'Segment'].map((h) => (
+                {['ID', 'Received', 'Answer', 'Reason', 'Comment', 'Audience'].map((h) => (
                   <th key={h} scope="col">{h}</th>
                 ))}
               </tr>
@@ -223,7 +223,7 @@ export function ResponsesTab({ surveyId, segment, scale }: Props) {
                     {r.comment ? <span className="response-comment">{r.comment}</span> : '—'}
                     {r.masked ? <Tag>Personal details hidden</Tag> : null}
                   </td>
-                  <td data-label="Segment">{r.segment_label ?? '—'}</td>
+                  <td data-label="Audience">{r.segment_label ?? '—'}</td>
                 </tr>
               ))}
             </tbody>

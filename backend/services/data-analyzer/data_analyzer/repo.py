@@ -93,7 +93,7 @@ def overview_rows(
 
     `stored` limits the per-question numbers to those stored segments, None means no
     limit. The segment counts and the main question's counts by segment always cover
-    every response, because the segment list and the By segment card compare them.
+    every response, because the segment list and the By audience card compare them.
     Months are calendar months in `time_zone`. None when the survey is not found."""
     survey = conn.execute(
         """select s.id, s.title, s.type::text as type, s.status::text as status, s.closes_at,
@@ -164,7 +164,7 @@ def overview_rows(
         values.setdefault(str(row["question_id"]), {})[row["value"]] = row["n"]
 
     # The main question's counts by segment and month, for the score, change, trend
-    # and By segment. The caller filters by segment.
+    # and By audience. The caller filters by segment.
     main_rows = conn.execute(
         """select r.segment,
                   to_char(r.submitted_at at time zone %(tz)s, 'YYYY-MM') as month,
