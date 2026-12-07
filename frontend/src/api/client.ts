@@ -129,6 +129,22 @@ export const api = {
       `${resultsPath(surveyId)}/comment-insights?segment=${encodeURIComponent(segment)}`,
     ),
   /** One page of a survey's responses, newest first. Comments are masked by the server. */
+  segmentBuilder: (surveyId: string) =>
+    getJson<SegmentSuggestions>(`${resultsPath(surveyId)}/segment-builder`),
+  audienceSegments: (surveyId: string) => getJson<AudienceSegment[]>(`${resultsPath(surveyId)}/audience-segments`),
+  saveAudienceSegment: (surveyId: string, segment: NewAudienceSegment) =>
+    send<AudienceSegment>('POST', `${resultsPath(surveyId)}/audience-segments`, segment),
+  changeAudienceSegment: (
+    surveyId: string,
+    segmentId: string,
+    changes: Partial<Pick<AudienceSegment, 'name' | 'description' | 'suggested_action'>>,
+  ) => send<AudienceSegment>('PATCH', `${resultsPath(surveyId)}/audience-segments/${encodeURIComponent(segmentId)}`, changes),
+  refreshAudienceSegment: (surveyId: string, segmentId: string) =>
+    send<AudienceSegment>('POST', `${resultsPath(surveyId)}/audience-segments/${encodeURIComponent(segmentId)}/refresh`),
+  deleteAudienceSegment: (surveyId: string, segmentId: string) =>
+    send<void>('DELETE', `${resultsPath(surveyId)}/audience-segments/${encodeURIComponent(segmentId)}`),
+  sendAudienceSegment: (segmentId: string) =>
+    send<SegmentSendResult>('POST', `${INTEGRATIONS}/liana-automation/segments/${encodeURIComponent(segmentId)}/send`),
   responses: (surveyId: string, filters: ResponseFilters & { limit?: number; offset?: number }) =>
     getJson<ResponsesPage>(
       `${resultsPath(surveyId)}/responses?${responseQuery(filters, { limit: filters.limit ?? 50, offset: filters.offset ?? 0 })}`,
@@ -415,6 +431,97 @@ export type CommentInsights = {
   themes: InsightTheme[];
   negative_themes: { key: string; label: string; count: number; percent: number | null }[];
   run: { grouper: string | null; writer: string; llm_calls: number };
+};
+
+/** A saved segment's conditions; every one given must match (AI segment builder). */
+export type SegmentRule = {
+  /** An answer group of the main question: detractors, passives, promoters, not-for-me, good, loved-it, low, neutral, high. */
+  answer_group?: string;
+  reason?: string;
+  /** A Comment insights theme. */
+  theme?: string;
+  contact_requested?: true;
+};
+
+export type SegmentTone = 'contact' | 'negative' | 'neutral' | 'positive';
+
+export type SuggestedSegment = {
+  /** The tag it would get in LianaAutomation (made unique when saved). */
+  key: string;
+  /** Written by the AI (or the mock): name, description and suggested automation. */
+  name: string;
+  description: string;
+  suggested_action: string;
+  /** The rule in words, written by code. */
+  label: string;
+  tone: SegmentTone;
+  rule: SegmentRule;
+  /** Newsletter readers in it (anonymous answers never are). */
+  members: number;
+  percent: number | null;
+  /** The saved segment with the same rule. */
+  saved_id: string | null;
+};
+
+export type SegmentSuggestions = {
+  survey_id: string;
+  kind: 'nps' | 'thumbs' | 'rating' | null;
+  responses: number;
+  /** Responses from newsletter links: the readers a segment can hold. */
+  reachable: number;
+  /** Groups looked at, and why the others were left out. */
+  considered: number;
+  too_small: number;
+  overlapping: number;
+  over_limit: number;
+  min_members: number;
+  min_share: number;
+  max_segments: number;
+  themes_used: boolean;
+  segments: SuggestedSegment[];
+  run: { themes: string | null; writer: string };
+};
+
+export type AudienceSegment = {
+  id: string;
+  survey_id: string;
+  /** The tag LianaAutomation filters on: event survey_segment, item segment_key. Never changes. */
+  key: string;
+  name: string;
+  description: string;
+  suggested_action: string;
+  rule: SegmentRule;
+  label: string;
+  tone: SegmentTone;
+  source: 'ai' | 'manual';
+  created_at: string;
+  members_updated_at: string | null;
+  last_sent_at: string | null;
+  /** Readers who meet the rule now, sent or not. */
+  members: number;
+  /** Sent earlier but no longer meeting the rule (their answer changed): still in the segment in LianaAutomation. */
+  sent_earlier: number;
+  sent: number;
+  /** Not sent yet. */
+  waiting: number;
+  /** Failed or deliberately not sent: see the sync log. */
+  not_sent: number;
+};
+
+export type NewAudienceSegment = {
+  name: string;
+  rule: SegmentRule;
+  description?: string;
+  suggested_action?: string;
+  source?: 'ai' | 'manual';
+};
+
+export type SegmentSendResult = {
+  segment_id: string;
+  sent: number;
+  skipped: number;
+  failed: number;
+  remaining: number;
 };
 
 const INTEGRATIONS = '/api/v1/integrations';

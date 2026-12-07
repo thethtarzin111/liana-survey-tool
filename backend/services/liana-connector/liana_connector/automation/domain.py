@@ -188,6 +188,38 @@ def answer_event(
     return identified, None
 
 
+#: The verb of a segment membership on the contact's timeline (Results -> Segment
+#: builder). In LianaAutomation a segment is built on it: contacts with a
+#: survey_segment event whose segment_key is the segment's key.
+SEGMENT_VERB = "survey_segment"
+
+
+def segment_event(contact_ref: str, segment: dict[str, Any]) -> tuple[dict[str, Any], str | None]:
+    """One `data` item for POST /import: the reader is in an audience segment, and why
+    it must not be sent (None when it may be sent).
+
+    The items are the same each time for the same segment, so no_duplicates drops a
+    second copy. Only the segment's key and name and the survey: never answers,
+    comments or why the reader is in it."""
+    event = {
+        "identity": {CONTACT_IDENTITY: contact_ref},
+        "events": [
+            {
+                "verb": SEGMENT_VERB,
+                "items": {
+                    "segment_key": segment["key"],
+                    "segment_name": segment["name"],
+                    "survey_id": str(segment["survey_id"]),
+                    "survey_name": segment["survey_title"],
+                },
+            }
+        ],
+    }
+    if not _CONTACT_ID.fullmatch(contact_ref):
+        return event, not_found(contact_ref)
+    return event, None
+
+
 def sends_answers(connection: dict[str, Any] | None) -> bool:
     """The organisation connected LianaAutomation and left "Survey answers" on."""
     return connection is not None and merged_settings(connection["settings"])["answers"]

@@ -107,6 +107,84 @@ def add_event(
     ).fetchone()
 
 
+# --- Audience segments (Results -> Segment builder) -------------------------------
+
+
+def audience_segment(conn: psycopg.Connection, segment_id: UUID) -> dict[str, Any] | None:
+    """A saved segment with its survey's title, for its events."""
+    return conn.execute(
+        """select s.id, s.key, s.name, s.survey_id, v.title as survey_title
+           from audience_segments s join surveys v on v.id = s.survey_id
+           where s.id = %s""",
+        (segment_id,),
+    ).fetchone()
+
+
+def unsent_members(conn: psycopg.Connection, segment_id: UUID, limit: int) -> list[dict[str, Any]]:
+    """Members that have no event yet, oldest first."""
+    return conn.execute(
+        """select response_id, contact_ref from audience_segment_members
+           where segment_id = %s and event_id is null
+           order by added_at, response_id limit %s""",
+        (segment_id, limit),
+    ).fetchall()
+
+
+def count_unsent(conn: psycopg.Connection, segment_id: UUID) -> int:
+    return conn.execute(
+        """select count(*)::int as n from audience_segment_members
+           where segment_id = %s and event_id is null""",
+        (segment_id,),
+    ).fetchone()["n"]
+
+
+def claim_member(
+    conn: psycopg.Connection,
+    tenant_id: UUID,
+    segment_id: UUID,
+    response_id: UUID,
+    payload: dict,
+    status: str,
+    error: str | None,
+) -> dict[str, Any] | None:
+    """Make the member's survey_segment event and give it to the member, in one
+    statement. None when the member already has one or another request is making it
+    (a double click): its row is locked and skipped, so each member is sent once."""
+    return conn.execute(
+        f"""with member as (
+              select segment_id, response_id from audience_segment_members
+              where segment_id = %(segment)s and response_id = %(response)s
+                and event_id is null
+              for update skip locked
+            ), event as (
+              insert into integration_events
+                (tenant_id, provider, verb, payload, test, segment_id, status, last_error)
+              select %(tenant)s, %(provider)s, 'survey_segment', %(payload)s, false,
+                     %(segment)s, %(status)s, %(error)s
+              from member
+              returning {_EVENT}
+            ), claimed as (
+              update audience_segment_members m set event_id = (select id from event)
+              from member
+              where m.segment_id = member.segment_id and m.response_id = member.response_id
+            )
+            select * from event""",
+        {
+            "tenant": tenant_id,
+            "provider": PROVIDER,
+            "segment": segment_id,
+            "response": response_id,
+            "payload": Jsonb(payload),
+            "status": status,
+            "error": error,
+        },
+    ).fetchone()
+
+
+def segment_sent(conn: psycopg.Connection, segment_id: UUID) -> None:
+    conn.execute("update audience_segments set last_sent_at = now() where id = %s", (segment_id,))
+
+
 def event_for_request(conn: psycopg.Connection, contact_request_id: UUID) -> dict[str, Any] | None:
     """The sync log row of a "Contact me" request, so a redelivered message reuses it."""
     return conn.execute(

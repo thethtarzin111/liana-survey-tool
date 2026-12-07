@@ -48,6 +48,17 @@ Rules the code follows (R05):
   the grouper or the theme writer reads a comment, and they only get the text and
   a short id ("C1"), never a response id, contact reference or score. Both steps
   run as `mock` by default, so no comment leaves the service.
+- **AI segment builder** (Results → Segment builder, `docs/segment-builder.md`):
+  a segment holds newsletter readers only, by their contact id
+  (`audience_segment_members.contact_ref`), never an e-mail address. Anonymous
+  answers are never in a segment. Membership comes from a rule computed in code
+  (answer group, reason, comment theme, "Contact me"), not from the AI, so it can
+  be checked and explained. The AI that words a segment reads only its conditions
+  and counts: no comments, contact ids or response ids. LianaAutomation gets a
+  `survey_segment` event with the segment's tag and name and the survey, never
+  the answers or comments that put the reader there. Segment names are written by
+  the organisation's own staff (or the AI) and are sent as they are: they should
+  describe a group, never a person.
 
 ## To decide with Liana
 - Whether identifying newsletter answers needs more than the notice on the answer
@@ -58,5 +69,7 @@ Rules the code follows (R05):
 - How long answers are kept, and whether they are deleted or anonymised after that.
 - How a respondent's request to delete their answer reaches us.
 - Whether Liana's existing data processing agreement covers the survey tool.
+- Whether sending segment membership (for example "Unhappy: Membership fee") to
+  LianaAutomation is covered by the notice on the answer page, as the answer itself is.
 - Which LLM writes the comment themes, and that it is hosted in the EU. Names in
   comments are not hidden yet; that needs a name finder before a real LLM is used.
