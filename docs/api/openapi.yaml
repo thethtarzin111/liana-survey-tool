@@ -1733,7 +1733,9 @@ components:
               answers: { type: integer }
         by_segment:
           type: array
-          description: Main score per segment. Empty when there are fewer than 2 segments.
+          description: >-
+            Main score per segment (an audience on the Results page). Empty when there are
+            fewer than 2 segments.
           items:
             type: object
             required: [value, label, answers, score, counts]

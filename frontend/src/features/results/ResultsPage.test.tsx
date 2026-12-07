@@ -103,7 +103,7 @@ test('defaults to the survey in the URL, else the latest answer, else the newest
   expect(overviewCalls()).toEqual(['new-1?segment=all']);
 });
 
-test('tabs and segment live in the URL', async () => {
+test('tabs and audience live in the URL', async () => {
   overviews['nps-1'] = overview({ segments });
   renderPage('/results?survey=nps-1');
   fireEvent.click(await screen.findByRole('tab', { name: /Responses/ }));
@@ -118,14 +118,14 @@ test('tabs and segment live in the URL', async () => {
   expect(location()).toBe('/results?survey=nps-1&segment=members');
 });
 
-test('opening a link with a tab and segment shows that view', async () => {
+test('opening a link with a tab and audience shows that view', async () => {
   overviews['nps-1'] = overview({ segments });
   renderPage('/results?survey=nps-1&tab=responses&segment=guests');
   expect(await screen.findByRole('tab', { name: /Responses/ })).toHaveAttribute('aria-selected', 'true');
   expect(screen.getByLabelText('Audience')).toHaveValue('guests');
 });
 
-test('picking another survey resets the segment', async () => {
+test('picking another survey resets the audience', async () => {
   overviews['nps-1'] = overview({ segments });
   renderPage('/results?survey=nps-1&segment=members');
   await screen.findByRole('tab', { name: /Overview/ });
@@ -135,7 +135,7 @@ test('picking another survey resets the segment', async () => {
   await waitFor(() => expect(overviewCalls()).toContain('csat-1?segment=all'));
 });
 
-test('a segment the API refuses falls back to all audiences', async () => {
+test('an audience the API refuses falls back to all audiences', async () => {
   fetchMock.mockImplementation(async (input) => {
     const url = new URL(String(input), 'http://localhost');
     if (url.pathname === '/api/v1/surveys') return Response.json(lists);
@@ -147,7 +147,7 @@ test('a segment the API refuses falls back to all audiences', async () => {
   expect(location()).toBe('/results?survey=nps-1');
 });
 
-test.each([[[]], [segments.slice(0, 1)]])('segment filter hidden with fewer than 2 segments (%j)', async (few) => {
+test.each([[[]], [segments.slice(0, 1)]])('audience filter hidden with fewer than 2 audiences (%j)', async (few) => {
   overviews['nps-1'] = overview({ segments: few });
   renderPage('/results?survey=nps-1');
   await screen.findByRole('tab', { name: /Overview/ });
@@ -179,7 +179,7 @@ test('there is no status line under the survey picker', async () => {
   expect(screen.queryByText(/shared by link/i)).toBeNull();
 });
 
-test('the segment filter sits on the same row as the tabs', async () => {
+test('the audience filter sits on the same row as the tabs', async () => {
   overviews['nps-1'] = overview({ segments });
   renderPage('/results?survey=nps-1');
   const tablist = await screen.findByRole('tablist', { name: 'Results views' });
@@ -190,7 +190,7 @@ test('the segment filter sits on the same row as the tabs', async () => {
   expect(tablist.contains(select)).toBe(false);
 });
 
-test('the survey picker sits on the tab row, next to the segment filter', async () => {
+test('the survey picker sits on the tab row, next to the audience filter', async () => {
   overviews['nps-1'] = overview({ segments });
   renderPage('/results?survey=nps-1');
   const tablist = await screen.findByRole('tablist', { name: 'Results views' });
@@ -361,7 +361,7 @@ test('the Responses tab shows the number of responses', async () => {
   expect(await screen.findByText('No responses yet')).toBeInTheDocument();
 });
 
-test('the segment applies to the Responses tab and survives, while a new survey resets search and group', async () => {
+test('the audience applies to the Responses tab and survives, while a new survey resets search and group', async () => {
   overviews['nps-1'] = overview({ segments });
   renderPage('/results?survey=nps-1&tab=responses&segment=members&q=slow&group=detractors');
   await screen.findByText('No responses match.');

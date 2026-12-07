@@ -393,7 +393,7 @@ def csv_cell(answer: dict[str, Any] | None) -> str:
 def csv_rows(
     questions: list[dict[str, Any]], rows: list[dict[str, Any]], labels: dict[str, str]
 ) -> list[list[str]]:
-    """The header and one line per response: ID, Received, Segment, then each question."""
+    """The header and one line per response: ID, Received, Audience, then each question."""
     lines = [["ID", "Received", "Audience", *(_csv_text(q["prompt"]) for q in questions)]]
     for row in rows:
         lines.append(

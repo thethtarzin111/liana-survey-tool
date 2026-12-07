@@ -272,7 +272,7 @@ test('a late Load more failure from old filters is not shown under new ones', as
   expect(screen.queryByText('We couldn’t load more responses.')).not.toBeInTheDocument();
 });
 
-test('a refused segment recovers: Clear filters also resets the segment', async () => {
+test('a refused audience recovers: Clear filters also resets the audience', async () => {
   failWith = (u) => (u.searchParams.get('segment') ? 400 : null);
   renderTab('/results?survey=s1&tab=responses&segment=tiny');
   expect(await screen.findByText('No responses match.')).toBeInTheDocument();
