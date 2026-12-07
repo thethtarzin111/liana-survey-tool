@@ -163,8 +163,10 @@ The seed (`backend/db/seed/seed.sql`) has a survey made to show the builder:
   example promoters who chose "Community" (12) and the passives (16).
 - **Comment insights** finds Events, Communication, Community and Price, plus Other
   (the comments about member benefits, which the mock has no words for).
-- **Link segments** (the Segment filter at the top): members 76, volunteers 31,
-  board 14. They filter Overview and Responses, and don't change the segment builder.
+- **Link segments** (the Segment filter at the top): the newsletter each reader came
+  from: members 51 (NPS −6), volunteers 20 (+60), board 9 (−11). The 41 public-link
+  and QR answers show as "No segment" (+32), as real ones do. They filter Overview and Responses, and don't change the
+  segment builder.
 
 To send a saved segment locally (`npm run dev`, which uses the fake LianaMailer
 unless `LIANAMAILER_API_HOST` is set): on Integrations, connect LianaAutomation with
