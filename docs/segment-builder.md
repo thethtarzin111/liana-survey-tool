@@ -138,6 +138,40 @@ process by a hash of every comment, score, the reasons and the AI adapters, so
 opening the tab, saving and updating readers don't each run the AI again. Any new
 or changed answer gives a new hash, so a cached result is never out of date.
 
+## Try it with the demo data
+
+The seed (`backend/db/seed/seed.sql`) has a survey made to show the builder:
+**Member experience 2026**, a live NPS survey with 121 answers from 14 September to
+30 November 2026.
+
+- **80 newsletter readers** (LianaMailer contact ids 10101–10180) and 41 anonymous
+  answers from the public link and the QR code. NPS +17.
+- **Results → Segment builder** suggests six segments. The rules are fixed and the
+  demo data is fixed, so these numbers are exact:
+
+  | Segment | Readers | Rule |
+  |---|---|---|
+  | Detractors | 28 | answer group detractors |
+  | Promoters | 36 | answer group promoters |
+  | Detractors who chose "Price" | 14 | detractors + reason Price |
+  | Asked to be contacted | 9 | "Contact me" |
+  | Promoters who chose "Events" | 14 | promoters + reason Events |
+  | Detractors who chose "Communication" | 8 | detractors + reason Communication |
+
+  Out of 18 groups looked at, 3 were the same readers as a better one (a reason
+  and the matching comment theme), and 9 were left out by the limit of six, for
+  example promoters who chose "Community" (12) and the passives (16).
+- **Comment insights** finds Events, Communication, Community and Price, plus Other
+  (the comments about member benefits, which the mock has no words for).
+- **Link segments** (the Segment filter at the top): members 76, volunteers 31,
+  board 14. They filter Overview and Responses, and don't change the segment builder.
+
+To send a saved segment locally (`npm run dev`, which uses the fake LianaMailer
+unless `LIANAMAILER_API_HOST` is set): on Integrations, connect LianaAutomation with
+host `demo`, client `demo-client` and secret `demo-secret`, test it and choose a
+channel. Each reader then goes to the sync log as a `survey_segment` event with
+`contact.<id>@example.com`.
+
 ## Not built yet
 
 - **A real LLM adapter** for the segment writer and the theme writer.
