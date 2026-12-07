@@ -157,11 +157,11 @@ export function ResultsPage() {
             {showSegments ? (
               <div className="results-segment">
                 <Select
-                  label="Segment"
+                  label="Audience"
                   value={segment}
                   onChange={(e) => set({ segment: e.target.value })}
                   options={[
-                    { value: 'all', label: 'All segments' },
+                    { value: 'all', label: 'All audiences' },
                     ...overview.segments.map((s) => ({ value: s.value, label: `${s.label} (${s.answers})` })),
                   ]}
                 />

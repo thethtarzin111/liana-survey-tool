@@ -273,7 +273,7 @@ def test_segment_label_is_null_when_segments_are_off(segmented):
     row = body["rows"][0]
     assert detail(survey_id, row["id"]).json()["segment_label"] is None
     cells = list(csv.reader(io.StringIO(export(survey_id).text)))
-    assert cells[0][:3] == ["ID", "Received", "Segment"]
+    assert cells[0][:3] == ["ID", "Received", "Audience"]
     assert {line[2] for line in cells[1:]} == {""}
 
 
@@ -284,7 +284,7 @@ def test_segment_label_other_for_small_segments(segmented):
     body = responses(survey_id, limit=200).json()
     assert body["total"] == 15
     labels = sorted(row["segment_label"] for row in body["rows"])
-    assert labels == ["Members"] * 5 + ["No segment"] * 5 + ["Other"] * 5
+    assert labels == ["Members"] * 5 + ["No audience"] * 5 + ["Other"] * 5
     other = responses(survey_id, segment="other", limit=200).json()
     assert other["total"] == 5 and {r["segment_label"] for r in other["rows"]} == {"Other"}
     assert responses(survey_id, segment="none").json()["total"] == 5
@@ -335,7 +335,7 @@ def test_csv_is_masked(survey):
     assert rows[0] == [
         "ID",
         "Received",
-        "Segment",
+        "Audience",
         "Recommend us?",
         "What went wrong?",
         "Anything else?",
@@ -399,7 +399,7 @@ def test_empty_survey_and_paths_do_not_collide(survey):
         _make_question(conn, empty, 1, "nps", "Recommend us?")
     try:
         assert responses(empty).json() == {"total": 0, "rows": []}
-        assert export(empty).text.splitlines() == ["ID,Received,Segment,Recommend us?"]
+        assert export(empty).text.splitlines() == ["ID,Received,Audience,Recommend us?"]
     finally:
         _delete(empty)
 

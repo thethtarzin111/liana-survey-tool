@@ -17,7 +17,7 @@ describe('SegmentCard', () => {
 
   it('shows each group with answers, score and a toned split bar', () => {
     const { container } = render(<SegmentCard kind="nps" rows={rows} />);
-    expect(screen.getByRole('heading', { name: 'By segment' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'By audience' })).toBeInTheDocument();
     expect(screen.getByText('Members')).toBeInTheDocument();
     expect(screen.getByText('+25')).toBeInTheDocument();
     expect(screen.getByText('−50')).toBeInTheDocument();

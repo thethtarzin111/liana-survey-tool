@@ -70,12 +70,12 @@ function renderTab(url = '/results?survey=s1&tab=responses', scale: 'nps' | 'thu
   );
 }
 
-test('rows newest first with ID, Received, Answer, Reason, Comment, Segment', async () => {
+test('rows newest first with ID, Received, Answer, Reason, Comment, Audience', async () => {
   pageRows = [row(2, { answer: 9, reason: 'Fast' }), row(1, { segment_label: null })];
   renderTab();
   const table = await screen.findByRole('table');
   const heads = within(table).getAllByRole('columnheader').map((h) => h.textContent);
-  expect(heads).toEqual(['ID', 'Received', 'Answer', 'Reason', 'Comment', 'Segment']);
+  expect(heads).toEqual(['ID', 'Received', 'Answer', 'Reason', 'Comment', 'Audience']);
   const rows = within(table).getAllByRole('row').slice(1);
   expect(rows[0]).toHaveTextContent('R-1002');
   expect(rows[0]).toHaveTextContent('9');

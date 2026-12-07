@@ -26,7 +26,7 @@ export function OverviewTab({ overview, onReadAll, onOpenInsights }: Props) {
         text={
           overview.segment === 'all'
             ? 'Results show up here as soon as people answer this survey.'
-            : 'Nobody in this segment has answered yet.'
+            : 'Nobody in this audience has answered yet.'
         }
       />
     );

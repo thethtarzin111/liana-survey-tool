@@ -54,8 +54,8 @@ class SegmentGroup:
 
 
 def segment_label(stored: str) -> str:
-    """The label of a stored segment: "all" is "No segment", else capitalised."""
-    return "No segment" if stored == "all" else stored.capitalize()
+    """A stored segment's label (an "audience" on the page): "all" is "No audience"."""
+    return "No audience" if stored == "all" else stored.capitalize()
 
 
 def segment_groups(counts: dict[str, int]) -> list[SegmentGroup]:
@@ -394,7 +394,7 @@ def csv_rows(
     questions: list[dict[str, Any]], rows: list[dict[str, Any]], labels: dict[str, str]
 ) -> list[list[str]]:
     """The header and one line per response: ID, Received, Segment, then each question."""
-    lines = [["ID", "Received", "Segment", *(_csv_text(q["prompt"]) for q in questions)]]
+    lines = [["ID", "Received", "Audience", *(_csv_text(q["prompt"]) for q in questions)]]
     for row in rows:
         lines.append(
             [

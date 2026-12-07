@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 _SEGMENT = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$")
-# The Results API uses these as filter values for "No segment" and "Other".
+# The Results API uses these as filter values for "No audience" and "Other".
 RESERVED_SEGMENTS = ("none", "other")
 
 

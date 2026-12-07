@@ -35,14 +35,14 @@ function kpisFor(overview: SurveyOverview): Kpi[] {
   const segmentLabel = segments.find((s) => s.value === segment)?.label ?? segment;
   const rate: Kpi =
     segment !== 'all'
-      ? { label: 'Response rate', value: '—', note: 'Not available per segment' }
+      ? { label: 'Response rate', value: '—', note: 'Not available per audience' }
       : response_rate === null
         ? { label: 'Response rate', value: '—', note: 'No views yet' }
         : { label: 'Response rate', value: `${response_rate}%`, note: `${responses} of ${views} viewed` };
   const count: Kpi = {
     label: 'Responses',
     value: responses.toLocaleString('en-US'),
-    note: segment === 'all' ? 'all segments' : `segment: ${segmentLabel}`,
+    note: segment === 'all' ? 'all audiences' : `audience: ${segmentLabel}`,
   };
   const score = scoreCard(overview);
   const counts = main?.counts ?? {};
