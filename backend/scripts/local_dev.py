@@ -159,6 +159,9 @@ def main():
                 host="127.0.0.1", port=port, user="survey_app", password=password, dbname="survey"
             ),
             "AUTH_MODE": "dev",
+            # The fake LianaMailer (two demo lists, contact.<id>@example.com), so
+            # send lists and segment sending work locally. A real host set here wins.
+            "LIANAMAILER_API_HOST": os.environ.get("LIANAMAILER_API_HOST") or "demo",
         }
         commands = [
             [

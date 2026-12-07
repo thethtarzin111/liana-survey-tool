@@ -138,6 +138,45 @@ process by a hash of every comment, score, the reasons and the AI adapters, so
 opening the tab, saving and updating readers don't each run the AI again. Any new
 or changed answer gives a new hash, so a cached result is never out of date.
 
+## Try it with the demo data
+
+The seed (`backend/db/seed/seed.sql`) has a survey made to show the builder:
+**Member experience 2026**, a live NPS survey with 121 answers from 14 September to
+30 November 2026.
+
+- **80 newsletter readers** (LianaMailer contact ids 10101–10180) and 41 anonymous
+  answers from the public link and the QR code. NPS +17.
+- **Results → Segment builder** suggests six segments. The rules and the demo data
+  are fixed, so with the mock adapters (`INSIGHTS_WRITER` and `SEGMENTS_WRITER`
+  `mock`) these numbers are exact. Changing the mock theme writer's word lists, or a
+  real LLM, can change the themes and so the counts. The name on the card is the mock
+  writer's wording; the segment is its rule:
+
+  | Segment (rule) | Name on the card | Readers |
+  |---|---|---|
+  | Detractors | Unhappy | 28 |
+  | Promoters | Fans | 36 |
+  | Detractors who chose "Price" | Unhappy: Price | 14 |
+  | Asked to be contacted | Asked to be contacted | 9 |
+  | Promoters who chose "Events" | Fans: Events | 14 |
+  | Detractors who chose "Communication" | Unhappy: Communication | 8 |
+
+  Out of 18 groups looked at, 3 were the same readers as a better one (a reason
+  and the matching comment theme), and 9 were left out by the limit of six, for
+  example promoters who chose "Community" (12) and the passives (16).
+- **Comment insights** finds Events, Communication, Community and Price, plus Other
+  (the comments about member benefits, which the mock has no words for).
+- **Link segments** (the Segment filter at the top): the newsletter each reader came
+  from: members 51 (NPS −6), volunteers 20 (+60), board 9 (−11). The 41 public-link
+  and QR answers show as "No segment" (+32), as real ones do. Link segments filter
+  Overview and Responses, and don't change the segment builder.
+
+To send a saved segment locally (`npm run dev`, which uses the fake LianaMailer
+unless `LIANAMAILER_API_HOST` is set): on Integrations, connect LianaAutomation with
+host `demo`, client `demo-client` and secret `demo-secret`, test it and choose a
+channel. Each reader then goes to the sync log as a `survey_segment` event with
+`contact.<id>@example.com`.
+
 ## Not built yet
 
 - **A real LLM adapter** for the segment writer and the theme writer.
