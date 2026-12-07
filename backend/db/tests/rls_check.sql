@@ -177,7 +177,7 @@ begin
   delete from lianamailer_contacts where contact_id = 'rls-check';
   perform set_config('app.tenant_id', '00000000-0000-4000-8000-0000000000ff', true);
 
-  -- 3h. Audience segments (AI segment builder) and their members are isolated.
+  -- 3j. Audience segments (AI segment builder) and their members are isolated.
   perform set_config('app.tenant_id', '00000000-0000-4000-8000-000000000001', true);
   insert into responses (id, tenant_id, survey_id, link_token_hash, contact_ref)
   values ('00000000-0000-4000-8000-0000000003a1', '00000000-0000-4000-8000-000000000001',
@@ -207,7 +207,7 @@ begin
   delete from responses where id = '00000000-0000-4000-8000-0000000003a1';
   perform set_config('app.tenant_id', '00000000-0000-4000-8000-0000000000ff', true);
 
-  -- 3i. LianaMailer send lists, survey invitations and contact rules are isolated.
+  -- 3k. LianaMailer send lists, survey invitations and contact rules are isolated.
   perform set_config('app.tenant_id', '00000000-0000-4000-8000-000000000001', true);
   insert into lianamailer_send_lists
     (id, tenant_id, survey_id, source_list_id, source_list_name, list_name, rest_days)
