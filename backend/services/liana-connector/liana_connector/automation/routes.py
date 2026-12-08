@@ -140,14 +140,31 @@ def save_credentials(
 @router.post("/liana-automation/test", response_model=Connection)
 def test_connection(db: TenantDB = Depends(tenant_db), build=Depends(client_factory)) -> dict:
     """Wizard step 2: ping Liana. The result is the connection's status and last_error."""
-    client = _client(_saved(db), build, db)
+    row = _saved(db)
+    client = _client(row, build, db)
     try:
         client.ping()
-        changes = {"status": "connected", "last_error": None}
+        changes: dict[str, Any] = {"status": "connected", "last_error": None}
     except LianaError as error:
         changes = {"status": "error", "last_error": str(error)}
+    else:
+        name = _channel_name(client, row["channel_id"])
+        if name and name != row["channel_name"]:
+            changes["channel_name"] = name  # renamed in LianaAutomation since it was chosen
     with db() as conn:
         return _connection(repo.update(conn, **changes))
+
+
+def _channel_name(client: AutomationClient, channel_id: str | None) -> str | None:
+    """The chosen channel's name in LianaAutomation now, or None (no channel chosen, it
+    is gone, or the list could not be read: the saved name stays)."""
+    if not channel_id:
+        return None
+    try:
+        channels = client.channels()
+    except LianaError:
+        return None
+    return next((c["name"] for c in channels if str(c["id"]) == str(channel_id)), None)
 
 
 @router.get("/liana-automation/channels", response_model=list[Channel])

@@ -196,3 +196,51 @@ def test_a_member_gets_one_event_however_often_it_is_claimed(segment):
             (member["response_id"],),
         ).fetchone()["event_id"]
     assert events == 1 and linked == first["id"]
+
+
+class Refusing:
+    """A LianaMailer that refuses the API account, as in December 2026."""
+
+    def email_for(self, contact_id):
+        from liana_connector.ports.contact_directory import DirectoryNotSetUp
+
+        raise DirectoryNotSetUp('LianaMailer does not accept the API account: "Invalid customer"')
+
+
+def test_a_reader_whose_lookup_failed_is_sent_by_retry_and_never_twice(api, segment):
+    _connect(api)
+    liana = Recording()
+    app.dependency_overrides[routes.client_factory] = lambda: lambda *args: liana
+    send = f"{URL}/liana-automation/segments/{segment['id']}/send"
+
+    with tenant_connection(DEMO_TENANT) as conn:
+        # No address kept from an earlier test: this send must ask LianaMailer.
+        conn.execute("delete from lianamailer_contacts where contact_id in ('4084399', '999')")
+    app.dependency_overrides[routes.contact_directory] = Refusing
+    first = api.post(send).json()
+    # 4084399 and 999 wait for their address; abc is no LianaMailer id, so skipped.
+    assert (first["sent"], first["failed"], first["skipped"]) == (0, 2, 1)
+    log = api.get(f"{URL}/liana-automation/events").json()
+    failed = {e["payload"]["identity"]["lianamailer_id"]: e for e in log if e["status"] == "failed"}
+    assert sorted(failed) == ["4084399", "999"]
+    assert "Invalid customer" in failed["4084399"]["last_error"]
+    assert failed["4084399"]["attempts"] == 0
+    assert liana.bodies == []
+
+    # Fixed: Retry looks the address up again and sends it.
+    app.dependency_overrides[routes.contact_directory] = Directory
+    retried = api.post(f"{URL}/events/{failed['4084399']['id']}/retry").json()
+    assert retried["status"] == "sent"
+    # A contact LianaMailer doesn't know is "not sent", not failed.
+    unknown = api.post(f"{URL}/events/{failed['999']['id']}/retry").json()
+    assert (unknown["status"], unknown["last_error"]) == (
+        "skipped",
+        "Not sent: contact not found in LianaMailer (r=999).",
+    )
+    assert [b["data"][0]["identity"] for b in liana.bodies] == [
+        {"email": "contact.4084399@example.com"}
+    ]
+    # Send again: the reader was sent by Retry, so nothing goes twice.
+    again = api.post(send).json()
+    assert (again["sent"], again["failed"], again["remaining"]) == (0, 0, 0)
+    assert len(liana.bodies) == 1

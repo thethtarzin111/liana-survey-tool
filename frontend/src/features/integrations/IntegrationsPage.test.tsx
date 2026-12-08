@@ -18,10 +18,12 @@ let status: IntegrationsStatus;
 let log: SyncEvent[];
 const calls: { method: string; path: string; body: unknown }[] = [];
 const fetchMock = vi.fn<typeof fetch>();
+let lookup: { ok: boolean; message: string };
 
 beforeEach(() => {
   status = { liana_automation: null, events: {}, demo_available: true, lianamailer_set_up: true };
   log = [];
+  lookup = { ok: true, message: 'LianaMailer accepts the API settings (3 lists in the account).' };
   calls.length = 0;
   fetchMock.mockReset().mockImplementation(async (input, init) => {
     const url = new URL(String(input), 'http://localhost');
@@ -30,6 +32,7 @@ beforeEach(() => {
     calls.push({ method, path: url.pathname + url.search, body });
     const p = url.pathname;
     if (p === '/api/v1/integrations') return Response.json(status);
+    if (p.endsWith('/lianamailer/test')) return Response.json(lookup);
     if (p.endsWith('/liana-automation') && method === 'PUT') {
       status.liana_automation = connection({ client_id: body.client_id });
       return Response.json(status.liana_automation);
@@ -153,7 +156,7 @@ test('an error is shown on the card, and disconnecting asks first', async () => 
 test('every way to share a survey is listed with its status (#73)', async () => {
   renderPage();
   for (const [title, badge] of [
-    ['LianaMailer', 'Ready'],
+    ['LianaMailer', 'Lookup not tested'],
     ['Share link and QR code', 'Ready'],
     ['Website embed', 'Planned'],
     ['Export and webhooks', 'Webhooks later'],
@@ -212,5 +215,26 @@ test('the LianaMailer card says whether the contact lookup is set up', async () 
   unmount();
   status = { ...status, lianamailer_set_up: true };
   renderPage();
-  expect(await screen.findByText(/Contact lookup: on/)).toBeInTheDocument();
+  expect(await screen.findByText(/Contact lookup: the server has the LianaMailer API settings/)).toBeInTheDocument();
+});
+
+test('Test lookup on the LianaMailer card shows whether LianaMailer accepts the settings', async () => {
+  renderPage();
+  expect(await screen.findByText('Lookup not tested')).toBeInTheDocument();
+  click('Test lookup');
+  expect(await screen.findByText('Lookup works')).toBeInTheDocument();
+  expect(screen.getByRole('status')).toHaveTextContent('✓ LianaMailer accepts the API settings (3 lists in the account).');
+  expect(calls.some((c) => c.method === 'POST' && c.path === '/api/v1/integrations/lianamailer/test')).toBe(true);
+
+  lookup = { ok: false, message: 'LianaMailer does not accept the API account: "Invalid customer" (HTTP 200).' };
+  click('Test lookup');
+  expect(await screen.findByText('Lookup failing')).toBeInTheDocument();
+  expect(screen.getByRole('alert')).toHaveTextContent('"Invalid customer" (HTTP 200)');
+});
+
+test('without the API settings there is no Test lookup', async () => {
+  status = { ...status, lianamailer_set_up: false };
+  renderPage();
+  expect(await screen.findByText('Lookup not set up')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Test lookup' })).toBeNull();
 });

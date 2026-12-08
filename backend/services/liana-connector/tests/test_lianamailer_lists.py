@@ -240,3 +240,18 @@ def test_the_demo_and_not_set_up():
         )
     )
     assert isinstance(real, LianaMailerLists)
+
+
+def test_invalid_customer_on_a_list_call_is_a_setting_to_fix():
+    def invalid(request):
+        return httpx.Response(200, text="Invalid customer")
+
+    lists = LianaMailerLists(
+        "h",
+        "u",
+        "s",
+        http=httpx.Client(transport=httpx.MockTransport(invalid)),
+        throttle=Throttle(sleep=lambda _: None),
+    )
+    with pytest.raises(DirectoryNotSetUp, match=r'"Invalid customer" \(HTTP 200\)'):
+        lists.lists()

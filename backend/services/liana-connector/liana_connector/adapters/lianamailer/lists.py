@@ -32,7 +32,14 @@ from typing import Any
 import httpx
 
 from ...ports.contact_directory import DirectoryNotSetUp, DirectoryUnavailable
-from .directory import SETTINGS, signed_headers
+from .directory import (
+    SETTINGS,
+    account_refused,
+    excerpt,
+    refused_account,
+    signed_headers,
+    unreadable,
+)
 
 log = logging.getLogger(__name__)
 
@@ -121,8 +128,12 @@ class LianaMailerLists:
             raise DirectoryUnavailable(f"LianaMailer answered {res.status_code}. Try again later.")
         try:
             answer = res.json()
-        except ValueError as error:
-            raise DirectoryUnavailable("LianaMailer gave an unexpected answer.") from error
+        except ValueError:
+            raise unreadable(res, method) from None
+        if isinstance(answer, dict) and answer.get("succeed") is False:
+            message = excerpt(str(answer.get("message") or ""))
+            if message and account_refused(message):
+                raise refused_account(message, res.status_code)
         if res.status_code >= 400 or not isinstance(answer, dict) or answer.get("succeed") is False:
             raise Refused(f"LianaMailer refused {method} ({res.status_code}).")
         return answer.get("result")

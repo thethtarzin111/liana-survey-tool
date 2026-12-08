@@ -787,6 +787,21 @@ paths:
         '204': { description: Forgotten }
         '404': { description: Send list not found }
         '409': { description: 'Contacts on the list have answered (so it was sent), or it is still being made' }
+  /api/v1/integrations/lianamailer/test:
+    post:
+      tags: [integrations]
+      summary: Test the contact lookup (LianaMailer API settings)
+      description: >-
+        One read-only LianaMailer call (getMailingLists) with the server's LIANAMAILER_API_*
+        settings, the account the contact lookup for LianaAutomation uses. Always 200: `ok` says
+        whether LianaMailer accepted the settings and `message` what it answered or what to fix
+        (not set up, refused credentials, "Invalid customer", down).
+      responses:
+        '200':
+          description: The result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LookupCheck' }
   /api/v1/integrations/lianamailer/contact-history:
     post:
       tags: [integrations]
@@ -1611,6 +1626,12 @@ components:
         status: { type: string, enum: [filling, ready, failed] }
         last_error: { type: [string, 'null'] }
         created_at: { type: string, format: date-time }
+    LookupCheck:
+      type: object
+      required: [ok, message]
+      properties:
+        ok: { type: boolean }
+        message: { type: string }
     ContactHistory:
       type: object
       required: [contact_id, contact, rest_days, rest_until, surveys]

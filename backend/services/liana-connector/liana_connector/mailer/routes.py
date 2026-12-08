@@ -25,6 +25,7 @@ from .schemas import (
     ContactRules,
     ContactRulesIn,
     ListChoice,
+    LookupCheck,
     MailerList,
     SendList,
 )
@@ -58,6 +59,24 @@ def _mailer(call, *args: Any) -> Any:
         raise HTTPException(409, str(error)) from None
     except DirectoryUnavailable as error:
         raise HTTPException(502, str(error)) from None
+
+
+@router.post("/test", response_model=LookupCheck)
+def test_lookup(lists=Depends(mailing_lists)) -> dict:
+    """One read-only LianaMailer call (getMailingLists) with the server's API settings:
+    the same account the contact lookup for LianaAutomation uses. Answers 200 either
+    way; `message` says what LianaMailer answered or what to fix."""
+    try:
+        found = lists.lists()
+    except (DirectoryNotSetUp, DirectoryUnavailable) as error:
+        log.info("LianaMailer lookup test failed: %s", type(error).__name__)
+        return {"ok": False, "message": str(error)}
+    count = len(found)
+    return {
+        "ok": True,
+        "message": f"LianaMailer accepts the API settings ({count} "
+        f"{'list' if count == 1 else 'lists'} in the account).",
+    }
 
 
 @router.get("/settings", response_model=ContactRules)

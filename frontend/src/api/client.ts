@@ -116,6 +116,8 @@ export const api = {
     send<SendList>('POST', `${MAILER}/surveys/${encodeURIComponent(surveyId)}/send-lists`, { list_id: listId }),
   sendLists: (surveyId: string) => getJson<SendList[]>(`${MAILER}/surveys/${encodeURIComponent(surveyId)}/send-lists`),
   forgetSendList: (id: string) => send<void>('DELETE', `${MAILER}/send-lists/${encodeURIComponent(id)}`),
+  /** One read-only LianaMailer call with the server's API settings: does the contact lookup work? */
+  testMailerLookup: () => send<LookupCheck>('POST', `${MAILER}/test`),
   contactHistory: (lookup: { email: string } | { contact_id: string }) =>
     send<ContactHistory>('POST', `${MAILER}/contact-history`, lookup),
   /** Everything the Results overview shows for one survey. 400 for an unknown segment, 404 for an unknown survey. */
@@ -574,6 +576,9 @@ export type SendList = {
   last_error: string | null;
   created_at: string;
 };
+
+/** The LianaMailer card's "Test lookup": whether LianaMailer accepts the API settings. */
+export type LookupCheck = { ok: boolean; message: string };
 
 export type ContactHistory = {
   contact_id: string;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, type IntegrationsStatus, type LianaConnection } from '../../api/client';
+import { api, type IntegrationsStatus, type LianaConnection, type LookupCheck } from '../../api/client';
 import { PageHeader } from '../../components/PageHeader';
 import { Badge, Button, ButtonLink, Card, ConfirmDialog, Switch, type BadgeTone } from '../../components/ui';
 import { ConnectWizard } from './ConnectWizard';
@@ -183,12 +183,34 @@ function LianaAutomationCard({
   );
 }
 
+/** The LianaMailer card's badge: the state of the contact lookup, as far as it is known. */
+function lookupBadge(apiSetUp: boolean, check: LookupCheck | null): { label: string; tone: BadgeTone } {
+  if (!apiSetUp) return { label: 'Lookup not set up', tone: 'muted' };
+  if (!check) return { label: 'Lookup not tested', tone: 'outline' };
+  return check.ok ? { label: 'Lookup works', tone: 'positive' } : { label: 'Lookup failing', tone: 'negative' };
+}
+
 function LianaMailerCard({ apiSetUp }: { apiSetUp: boolean }) {
+  const [check, setCheck] = useState<LookupCheck | null>(null);
+  const [testing, setTesting] = useState(false);
+  const badge = lookupBadge(apiSetUp, check);
+
+  const test = async () => {
+    setTesting(true);
+    try {
+      setCheck(await api.testMailerLookup());
+    } catch (e) {
+      setCheck({ ok: false, message: errorText(e) });
+    } finally {
+      setTesting(false);
+    }
+  };
+
   return (
     <Card padded className="integrations-card">
       <div className="integrations-card-head">
         <h2 className="integrations-card-title">LianaMailer</h2>
-        <Badge tone="positive">Ready</Badge>
+        <Badge tone={badge.tone}>{badge.label}</Badge>
       </div>
       <p className="integrations-hint">
         Put a survey’s rating block in a newsletter. Each number is a link; LianaMailer fills in every recipient’s
@@ -197,16 +219,26 @@ function LianaMailerCard({ apiSetUp }: { apiSetUp: boolean }) {
       </p>
       <p className={apiSetUp ? 'integrations-hint' : 'wizard-error'}>
         {apiSetUp
-          ? 'Contact lookup: on. The server finds each reader’s email address in LianaMailer before an event goes to LianaAutomation.'
+          ? 'Contact lookup: the server has the LianaMailer API settings. It finds each reader’s email address in LianaMailer before an event goes to LianaAutomation. Test lookup checks that LianaMailer accepts them.'
           : 'Contact lookup: not set up. Events for newsletter readers wait in the sync log as failed until the server has the LianaMailer API settings (LIANAMAILER_API_HOST, _USER, _SECRET); then press Retry.'}
       </p>
+      {check ? (
+        <p className={check.ok ? 'wizard-ok' : 'wizard-error'} role={check.ok ? 'status' : 'alert'}>
+          {check.ok ? `✓ ${check.message}` : check.message}
+        </p>
+      ) : null}
       <p className="integrations-hint">
         Open a live survey and copy its <strong>newsletter snippet</strong>. Under <strong>Send through
         LianaMailer</strong> it makes a list for the survey without contacts who got it already or another survey
         recently.
       </p>
-      <div>
+      <div className="integrations-actions">
         <ButtonLink to="/surveys">Choose a survey</ButtonLink>
+        {apiSetUp ? (
+          <Button onClick={() => void test()} loading={testing}>
+            Test lookup
+          </Button>
+        ) : null}
       </div>
       {apiSetUp ? (
         <div className="contacts">
