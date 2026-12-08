@@ -8,14 +8,14 @@ function row(n: number, overrides: Partial<ResponseRow> = {}): ResponseRow {
   return {
     id: `id-${n}`, display_id: `R-${String(1000 + n)}`, submitted_at: '2026-11-19T09:12:00Z', answer: 3,
     reason: 'Too long', comment: `Comment ${n}`, masked: false, segment_label: 'Members', contact_requested: false,
-    contact: null, ...overrides,
+    contact: null, contact_status: null, ...overrides,
   };
 }
 const many = (from: number, count: number) => Array.from({ length: count }, (_, i) => row(from + i));
 
 const detail: ResponseDetail = {
   display_id: 'R-1001', submitted_at: '2026-11-19T09:12:00Z', segment_label: 'Members', contact_requested: false,
-  contact: null,
+  contact: null, contact_status: null,
   answers: [
     { question_id: 'q1', prompt: 'How likely are you to recommend us?', kind: 'nps', value: 3, masked: false },
     { question_id: 'q2', prompt: 'What could be better?', kind: 'long_text', value: 'Write to [hidden] please', masked: true },
@@ -28,13 +28,20 @@ const fetchMock = vi.fn<typeof fetch>();
 let pageRows: ResponseRow[];
 let total: number;
 let failWith: ((url: URL) => number | null) | null = null;
+let statusReply: number;
 
 beforeEach(() => {
   pageRows = [row(1), row(2)];
   total = 2;
   failWith = null;
-  fetchMock.mockReset().mockImplementation(async (input) => {
+  statusReply = 200;
+  fetchMock.mockReset().mockImplementation(async (input, init) => {
     const url = new URL(String(input), 'http://localhost');
+    if (url.pathname.endsWith('/contact-status')) {
+      return statusReply === 200
+        ? Response.json(JSON.parse(String(init?.body)))
+        : new Response(JSON.stringify({ detail: 'x' }), { status: statusReply });
+    }
     if (/\/responses\/[^/]+$/.test(url.pathname)) return Response.json(detail);
     if (url.pathname.endsWith('/responses')) {
       const status = failWith?.(url);
@@ -295,4 +302,74 @@ test('Asked to be contacted filters, and only those rows show a badge and an ema
   fireEvent.click(screen.getByRole('button', { name: 'Asked to be contacted' }));
   await waitFor(() => expect(location()).toBe('/results?survey=s1&tab=responses&group=contact'));
   await waitFor(() => expect(lastCall().searchParams.get('group')).toBe('contact'));
+});
+
+test('a contact request shows its status, and changing it saves at once', async () => {
+  pageRows = [row(1, { contact_requested: true, contact: 'test.mikko@example.com', contact_status: 'new' }), row(2)];
+  renderTab();
+  const select = await screen.findByLabelText('Status of R-1001');
+  expect(select).toHaveValue('new');
+  // Only readers with a contact request get the drop-down.
+  expect(screen.queryByLabelText('Status of R-1002')).not.toBeInTheDocument();
+
+  fireEvent.change(select, { target: { value: 'contacted' } });
+  await waitFor(() => expect(select).toHaveValue('contacted'));
+  const [url, init] = fetchMock.mock.calls.find(([u]) => String(u).endsWith('/contact-status'))!;
+  expect(String(url)).toBe('/api/v1/results/s1/responses/id-1/contact-status');
+  expect(init?.method).toBe('PATCH');
+  expect(JSON.parse(String(init?.body))).toEqual({ status: 'contacted' });
+  // Changing the status does not open the side panel.
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('a status that could not be saved says so and keeps the old one', async () => {
+  statusReply = 500;
+  pageRows = [row(1, { contact_requested: true, contact_status: 'new' })];
+  renderTab();
+  const select = await screen.findByLabelText('Status of R-1001');
+  fireEvent.change(select, { target: { value: 'done' } });
+  expect(await screen.findByRole('alert')).toHaveTextContent('We couldn’t save the status.');
+  expect(select).toHaveValue('new');
+});
+
+test('status chips show only with Asked to be contacted, filter, and reset with the group', async () => {
+  renderTab();
+  await screen.findByRole('table');
+  expect(screen.queryByRole('group', { name: 'Status' })).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Asked to be contacted' }));
+  const status = await screen.findByRole('group', { name: 'Status' });
+  expect(within(status).getAllByRole('button').map((b) => b.textContent)).toEqual([
+    'All requests', 'New', 'Contacted', 'Done',
+  ]);
+
+  fireEvent.click(within(status).getByRole('button', { name: 'Contacted' }));
+  await waitFor(() => expect(location()).toBe('/results?survey=s1&tab=responses&group=contact&status=contacted'));
+  await waitFor(() => expect(lastCall().searchParams.get('status')).toBe('contacted'));
+  expect(screen.getByRole('link', { name: /Export CSV/ }).getAttribute('href')).toContain('status=contacted');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Detractors' }));
+  await waitFor(() => expect(location()).toBe('/results?survey=s1&tab=responses&group=detractors'));
+  expect(screen.queryByRole('group', { name: 'Status' })).not.toBeInTheDocument();
+});
+
+test('a status in the URL without Asked to be contacted is dropped before any request', async () => {
+  renderTab('/results?survey=s1&tab=responses&status=done');
+  await screen.findByRole('table');
+  expect(location()).toBe('/results?survey=s1&tab=responses');
+  expect(fetchMock.mock.calls.every(([u]) => !String(u).includes('status='))).toBe(true);
+});
+
+test('the side panel shows the status of a contact request', async () => {
+  pageRows = [row(1, { contact_requested: true, contact_status: 'done' })];
+  detail.contact_requested = true;
+  detail.contact_status = 'done';
+  try {
+    renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'R-1001' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Contact me · Done');
+  } finally {
+    detail.contact_requested = false;
+    detail.contact_status = null;
+  }
 });

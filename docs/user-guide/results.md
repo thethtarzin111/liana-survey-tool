@@ -27,6 +27,17 @@ reload it.
 Answers from readers who asked to be contacted are marked **Asked to be contacted** and
 show their email address. On every other answer, personal details are hidden.
 
+### Following up "Contact me" requests
+
+1. Select **Asked to be contacted** to list the readers who want a reply.
+2. Each request has a status: **New** when it arrives, then **Contacted** and **Done**.
+   Change it in the drop-down on the request's row; it is saved at once.
+3. Use the status chips (**All requests**, **New**, **Contacted**, **Done**) to see, for
+   example, only the requests nobody has answered yet.
+
+Any status can be set at any time, also back to **New**. The response's side panel shows
+the status too, and **Export CSV** follows the status filter.
+
 ## Comment insights
 
 Comment insights groups open comments into themes, so you can see what readers talk

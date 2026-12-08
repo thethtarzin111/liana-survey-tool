@@ -149,6 +149,13 @@ export const api = {
     getJson<ResponsesPage>(
       `${resultsPath(surveyId)}/responses?${responseQuery(filters, { limit: filters.limit ?? 50, offset: filters.offset ?? 0 })}`,
     ),
+  /** Mark a reader's “Contact me” request new, contacted or done. 404 when the response has none. */
+  setContactStatus: (surveyId: string, responseId: string, status: ContactStatus) =>
+    send<{ status: ContactStatus }>(
+      'PATCH',
+      `${resultsPath(surveyId)}/responses/${encodeURIComponent(responseId)}/contact-status`,
+      { status },
+    ),
   /** Every answer of one response. */
   responseDetail: (surveyId: string, responseId: string) =>
     getJson<ResponseDetail>(`${resultsPath(surveyId)}/responses/${encodeURIComponent(responseId)}`),
@@ -623,7 +630,10 @@ export type SyncEvent = {
   sent_at: string | null;
 };
 
-export type ResponseFilters = { segment?: string; q?: string; group?: string };
+export type ResponseFilters = { segment?: string; q?: string; group?: string; status?: ContactStatus | '' };
+
+/** Where the team is with a “Contact me” request. */
+export type ContactStatus = 'new' | 'contacted' | 'done';
 
 export type ResponseRow = {
   id: string;
@@ -639,6 +649,8 @@ export type ResponseRow = {
   contact_requested: boolean;
   /** Only for those readers: their email address (or LianaMailer contact ID until it is looked up). */
   contact: string | null;
+  /** The status of their contact request; null for everyone else. */
+  contact_status: ContactStatus | null;
 };
 
 export type ResponsesPage = { total: number; rows: ResponseRow[] };
@@ -649,6 +661,7 @@ export type ResponseDetail = {
   segment_label: string | null;
   contact_requested: boolean;
   contact: string | null;
+  contact_status: ContactStatus | null;
   answers: {
     question_id: string;
     prompt: string;
@@ -669,6 +682,7 @@ function responseQuery(filters: ResponseFilters, paging?: { limit: number; offse
   if (filters.segment && filters.segment !== 'all') params.set('segment', filters.segment);
   if (filters.q) params.set('q', filters.q);
   if (filters.group) params.set('group', filters.group);
+  if (filters.status) params.set('status', filters.status);
   return params.toString();
 }
 

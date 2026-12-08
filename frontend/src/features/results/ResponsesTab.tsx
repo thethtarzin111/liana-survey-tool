@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { api, ApiError, responsesCsvUrl, type ResponseRow } from '../../api/client';
+import { api, ApiError, responsesCsvUrl, type ContactStatus, type ResponseRow } from '../../api/client';
 import { Button, Card, EmptyState, SearchInput, Tag, ToggleChip, icons } from '../../components/ui';
 import { Icon } from '../../components/Icon';
+import { CONTACT_STATUSES, ContactStatusSelect } from './ContactStatusSelect';
 import { THUMBS_LABEL } from './groups';
 import { plural, relativeTime } from './format';
 import { ResponseDetail } from './ResponseDetail';
@@ -47,7 +48,7 @@ type Props = {
 
 /** Every response of one survey, newest first, with search, answer-group chips and a side panel per response. */
 export function ResponsesTab({ surveyId, segment, scale }: Props) {
-  const { q, group: urlGroup, set } = useResultsParams();
+  const { q, group: urlGroup, status: urlStatus, set } = useResultsParams();
   const [draft, setDraft] = useState(q);
   const [page, setPage] = useState<Page | null>(null);
   const [failed, setFailed] = useState<'refused' | 'error' | null>(null);
@@ -62,8 +63,14 @@ export function ResponsesTab({ surveyId, segment, scale }: Props) {
   useEffect(() => {
     if (urlGroup && !group) set({ group: '' }, { replace: true });
   }, [urlGroup, group, set]);
+  // The status filter only applies to “Asked to be contacted”.
+  const status: ContactStatus | '' =
+    group === CONTACT_CHIP.group ? (CONTACT_STATUSES.find((s) => s.value === urlStatus)?.value ?? '') : '';
+  useEffect(() => {
+    if (urlStatus && !status) set({ status: '' }, { replace: true });
+  }, [urlStatus, status, set]);
 
-  const key = JSON.stringify([surveyId, segment, q, group]);
+  const key = JSON.stringify([surveyId, segment, q, group, status]);
   const keyRef = useRef(key);
   keyRef.current = key;
 
@@ -73,7 +80,7 @@ export function ResponsesTab({ surveyId, segment, scale }: Props) {
     let active = true;
     setFailed(null);
     setMore('idle');
-    api.responses(surveyId, { segment, q, group, limit: PAGE, offset: 0 }).then(
+    api.responses(surveyId, { segment, q, group, status, limit: PAGE, offset: 0 }).then(
       (data) => { if (active) setPage({ key, rows: data.rows, total: data.total }); },
       (error: unknown) => {
         if (!active) return;
@@ -81,14 +88,14 @@ export function ResponsesTab({ surveyId, segment, scale }: Props) {
       },
     );
     return () => { active = false; };
-  }, [key, surveyId, segment, q, group, reload]);
+  }, [key, surveyId, segment, q, group, status, reload]);
 
   const current = page && page.key === key ? page : null;
 
   const loadMore = () => {
     if (!current) return;
     setMore('busy');
-    api.responses(surveyId, { segment, q, group, limit: PAGE, offset: current.rows.length }).then(
+    api.responses(surveyId, { segment, q, group, status, limit: PAGE, offset: current.rows.length }).then(
       (data) => {
         setPage((prev) => (prev && prev.key === key ? { ...prev, rows: [...prev.rows, ...data.rows], total: data.total } : prev));
         if (keyRef.current === key) setMore('idle');
@@ -96,6 +103,12 @@ export function ResponsesTab({ surveyId, segment, scale }: Props) {
       () => { if (keyRef.current === key) setMore('failed'); },
     );
   };
+
+  /** A saved status shows at once; the row stays until the next load, even if the filter no longer matches. */
+  const statusSaved = (id: string, saved: ContactStatus) =>
+    setPage((prev) =>
+      prev ? { ...prev, rows: prev.rows.map((r) => (r.id === id ? { ...r, contact_status: saved } : r)) } : prev,
+    );
 
   const open = (id: string, from: HTMLElement | null) => {
     trigger.current = from;
@@ -105,7 +118,7 @@ export function ResponsesTab({ surveyId, segment, scale }: Props) {
   /** A click anywhere on a row opens it, like its ID button does. */
   const onTableClick = (e: MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
-    if (target.closest('button, a')) return;
+    if (target.closest('button, a, select')) return;
     const button = target.closest('tbody tr')?.querySelector<HTMLButtonElement>('button.response-open');
     button?.click();
   };
@@ -116,17 +129,31 @@ export function ResponsesTab({ surveyId, segment, scale }: Props) {
       <SearchInput label="Search comments" placeholder="Search comments…" value={draft} onChange={setDraft} onSearch={(v) => set({ q: v.trim() })} />
       {chips.length ? (
         <div className="responses-chips" role="group" aria-label="Show">
-          <ToggleChip selected={!group} onChange={() => set({ group: '' })}>All answers</ToggleChip>
+          <ToggleChip selected={!group} onChange={() => set({ group: '', status: '' })}>All answers</ToggleChip>
           {chips.map((c) => (
-            <ToggleChip key={c.group} selected={group === c.group} onChange={(on) => set({ group: on ? c.group : '' })}>
+            <ToggleChip
+              key={c.group}
+              selected={group === c.group}
+              onChange={(on) => set({ group: on ? c.group : '', status: '' })}
+            >
               {c.label}
+            </ToggleChip>
+          ))}
+        </div>
+      ) : null}
+      {group === CONTACT_CHIP.group ? (
+        <div className="responses-chips" role="group" aria-label="Status">
+          <ToggleChip selected={!status} onChange={() => set({ status: '' })}>All requests</ToggleChip>
+          {CONTACT_STATUSES.map((s) => (
+            <ToggleChip key={s.value} selected={status === s.value} onChange={(on) => set({ status: on ? s.value : '' })}>
+              {s.label}
             </ToggleChip>
           ))}
         </div>
       ) : null}
       <a
         className="btn btn-secondary responses-export"
-        href={responsesCsvUrl(surveyId, { segment, q, group })}
+        href={responsesCsvUrl(surveyId, { segment, q, group, status })}
         download
       >
         <Icon path={icons.list} size={16} />
@@ -141,7 +168,7 @@ export function ResponsesTab({ surveyId, segment, scale }: Props) {
       <span>
         Anonymised: no names or emails are shown, except the email address of people who asked to be contacted.
         Emails and phone numbers typed into comments are hidden automatically. Filter by “Asked to be contacted” to see
-        people who want a reply; they are also sent to LianaAutomation (see{' '}
+        people who want a reply and mark each request New, Contacted or Done; they are also sent to LianaAutomation (see{' '}
         <Link to="/integrations">Integrations</Link>).
       </span>
     </p>
@@ -154,7 +181,11 @@ export function ResponsesTab({ surveyId, segment, scale }: Props) {
         <EmptyState
           icon={icons.search}
           title="No responses match."
-          actions={<Button onClick={() => set({ q: '', group: '', segment: 'all' }, { replace: true })}>Clear filters</Button>}
+          actions={
+            <Button onClick={() => set({ q: '', group: '', status: '', segment: 'all' }, { replace: true })}>
+              Clear filters
+            </Button>
+          }
         />
       </Card>
     );
@@ -174,7 +205,7 @@ export function ResponsesTab({ surveyId, segment, scale }: Props) {
           <EmptyState
             icon={icons.search}
             title="No responses match."
-            actions={<Button onClick={() => set({ q: '', group: '' })}>Clear filters</Button>}
+            actions={<Button onClick={() => set({ q: '', group: '', status: '' })}>Clear filters</Button>}
           />
         ) : (
           <EmptyState
@@ -209,6 +240,15 @@ export function ResponsesTab({ surveyId, segment, scale }: Props) {
                       <span className="response-contact">
                         <Tag>Contact me</Tag>
                         {r.contact ? <span className="response-contact-email">{r.contact}</span> : null}
+                        {r.contact_status ? (
+                          <ContactStatusSelect
+                            surveyId={surveyId}
+                            responseId={r.id}
+                            displayId={r.display_id}
+                            value={r.contact_status}
+                            onSaved={(saved) => statusSaved(r.id, saved)}
+                          />
+                        ) : null}
                       </span>
                     ) : null}
                   </td>

@@ -212,6 +212,7 @@
 
 .response-contact { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 4px; }
 .response-contact-email { overflow-wrap: anywhere; font-size: var(--text-small); }
+.response-contact-status { display: flex; flex-direction: column; gap: 4px; font-size: var(--text-small); }
 
 /* Segment builder tab */
 .segments { display: flex; flex-direction: column; gap: 16px; }
