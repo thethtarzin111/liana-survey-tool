@@ -21,9 +21,15 @@ readers. Running it again changes nothing. Addresses are never printed in full.
 
 For each linked reader it also updates what was made from the old id, so sending
 works without deleting the segment: the contact id of the response, of its contact
-request and of its unsent segment members, and the survey_segment events that were
-not sent (failed or skipped) become failed with the new id, for Retry. Events that
-were sent are left alone.
+request and of its segment members, and the survey_segment events that were not
+sent (failed or skipped) become failed with the new id, for Retry. A member whose
+event was sent, or is being sent right now (pending), keeps its id and its event,
+so a member row and its event always name the same contact.
+
+Readers are updated one by one, so for a moment a new id could be on two answers if
+a test contact's id were another reader's old id. Nothing forbids that (there is no
+unique index on responses.contact_ref) and the seed's ids (10101-10180) are far
+below real LianaMailer ids.
 """
 
 import argparse
@@ -99,7 +105,7 @@ def plan(conn: psycopg.Connection, contacts: list[tuple[str, str]]) -> list[dict
         )
     return [
         {"response_id": r["id"], "old": r["contact_ref"], "new": cid, "email": email}
-        for r, (cid, email) in zip(readers, usable, strict=False)
+        for r, (cid, email) in zip(readers, usable[: len(readers)], strict=True)
     ]
 
 
@@ -131,7 +137,7 @@ def apply(conn: psycopg.Connection, links: list[dict[str, Any]]) -> int:
                where m.response_id = %(response)s
                  and (m.event_id is null or exists (
                    select 1 from integration_events e
-                   where e.id = m.event_id and e.status <> 'sent'))""",
+                   where e.id = m.event_id and e.status in ('failed', 'skipped')))""",
             params,
         )
     return changed
