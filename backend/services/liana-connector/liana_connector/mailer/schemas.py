@@ -87,3 +87,11 @@ class ContactHistory(BaseModel):
     #: Until then the rest period keeps the contact off new send lists.
     rest_until: datetime | None
     surveys: list[ContactSurvey]
+
+
+class LookupCheck(BaseModel):
+    """The Integrations page's "Test lookup": whether LianaMailer accepts the API
+    settings, and what to fix when it doesn't."""
+
+    ok: bool
+    message: str

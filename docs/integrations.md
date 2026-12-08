@@ -234,7 +234,9 @@ Server settings, never in the front end or the repo:
 | `LIANAMAILER_API_SECRET` | The API secret |
 | `LIANAMAILER_API_REALM` | Default `EUR` |
 
-The Integrations page's LianaMailer card says whether the lookup is set up.
+The Integrations page's LianaMailer card says whether the lookup is set up, and
+**Test lookup** makes one read-only call (getMailingLists) to show whether LianaMailer
+accepts the settings ("Lookup works" or "Lookup failing" with the reason).
 
 - An address is kept for a day (`lianamailer_contacts`), so a second tap does not
   call the API again (the API allows 4 requests a second).
@@ -245,6 +247,29 @@ The Integrations page's LianaMailer card says whether the lookup is set up.
   reason, and Retry looks the address up again.
 - Not documented by Liana: what getRecipient answers for an unknown id. A 404, a
   `"succeed": false` or a recipient without an email all count as not found.
+- An answer that is not JSON names the HTTP status and, when it is short and holds
+  no address or markup, its text. "Invalid customer" (seen in December 2026, as text or
+  as a JSON `message`) means LianaMailer does not accept the API account: the row is
+  failed with "LianaMailer does not accept the API account …" and the settings to
+  check. Logs keep only the status and content type, never the body.
+
+To see what LianaMailer answers on the server itself (read-only; prints no secret and
+no whole address), as the `liana` user, with the app's settings (`app.env`, then the
+release's `.env`, as the service reads them):
+
+    cd /opt/lianasurvey/current
+    set -a; . /etc/lianasurvey/app.env; set +a
+    .venv/bin/python -m backend.scripts.check_lianamailer 4084400 4084409 10106
+
+#### Demo readers with real test contacts
+
+The showcase survey's readers have made-up contact ids (10101-10180), which
+LianaMailer doesn't know, so they are "Not sent". `backend/scripts/link_demo_readers.py`
+gives the "Unhappy: Price" readers the ids of existing LianaMailer contacts whose
+address is `test.*@example.com`, from one list, and updates their unsent segment
+events for Retry. Without `--list` it lists the lists; without `--apply` it only shows
+what it would change. It stops, writing nothing, when the list has too few test
+contacts, and a second run changes nothing.
 
 ### Sending
 

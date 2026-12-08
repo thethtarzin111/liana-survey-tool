@@ -325,3 +325,18 @@ def test_the_status_says_whether_lianamailer_is_set_up(api):
     assert api.get(URL).json()["lianamailer_set_up"] is False
     app.dependency_overrides[routes.contact_directory] = Directory
     assert api.get(URL).json()["lianamailer_set_up"] is True
+
+
+def test_test_connection_refreshes_a_renamed_channel(api):
+    # The channel was chosen under an old name and renamed in LianaAutomation since.
+    api.put(f"{URL}/liana-automation", json=DEMO)
+    api.patch(f"{URL}/liana-automation", json={"channel_id": "demo-1", "channel_name": "Old"})
+    tested = api.post(f"{URL}/liana-automation/test").json()
+    assert (tested["status"], tested["channel_name"]) == ("connected", "Website")
+
+
+def test_test_connection_keeps_the_name_of_a_channel_it_cannot_find(api):
+    api.put(f"{URL}/liana-automation", json=DEMO)
+    api.patch(f"{URL}/liana-automation", json={"channel_id": "gone", "channel_name": "Kept"})
+    tested = api.post(f"{URL}/liana-automation/test").json()
+    assert (tested["status"], tested["channel_name"]) == ("connected", "Kept")

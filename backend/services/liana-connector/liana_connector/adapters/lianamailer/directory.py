@@ -20,6 +20,12 @@ secret and realm from Liana:
 The body that is signed must be byte for byte the body that is sent. What the API
 answers for an id that does not exist is not in the docs; "succeed": false, a 404
 or a recipient without an email address all count as "not found".
+
+An answer that is not JSON (seen in December 2026: a short text, "Invalid customer",
+instead of the usual JSON) is not about the contact: `unreadable` turns it into an
+error that names the HTTP status and, when it is safe to show, the text. "Invalid
+customer" means LianaMailer does not accept the API account, so it is reported as
+settings to fix (DirectoryNotSetUp), not as a contact that was not found.
 """
 
 import hashlib
@@ -48,6 +54,48 @@ SETTINGS = "LIANAMAILER_API_HOST, LIANAMAILER_API_USER, LIANAMAILER_API_SECRET"
 #: The built-in fake for local development (AUTH_MODE=dev only), like the demo
 #: LianaAutomation host.
 DEMO_HOST = "demo"
+#: How much of an answer that is not JSON may be shown in the sync log.
+EXCERPT = 80
+#: LianaMailer's words for an API account it does not accept (lowercase).
+ACCOUNT_REFUSED = ("invalid customer", "invalid user", "invalid api")
+
+
+def excerpt(text: str) -> str:
+    """The first line of a short text answer, to show in the sync log, or "" when it
+    could hold personal data or markup (an email address, an HTML page)."""
+    line = text.strip().splitlines()[0].strip() if text.strip() else ""
+    if not line or "@" in line or "<" in line:
+        return ""
+    return line[:EXCERPT]
+
+
+def account_refused(text: str) -> bool:
+    """Whether an answer says LianaMailer does not accept the API account."""
+    lowered = text.lower()
+    return any(words in lowered for words in ACCOUNT_REFUSED)
+
+
+def refused_account(text: str, status: int) -> DirectoryNotSetUp:
+    return DirectoryNotSetUp(
+        f'LianaMailer does not accept the API account: "{text}" (HTTP {status}). Check '
+        f"{SETTINGS} and LIANAMAILER_API_REALM on the server, and ask Liana whether the "
+        "API user and its LianaMailer account are still active."
+    )
+
+
+def unreadable(res: httpx.Response, call: str) -> DirectoryNotSetUp | DirectoryUnavailable:
+    """The error for an answer that is not JSON. Logs the status and content type only:
+    the body could hold an email address."""
+    kind = res.headers.get("content-type", "no content type")
+    log.warning("LianaMailer %s: HTTP %s, %s, not JSON", call, res.status_code, kind)
+    text = excerpt(res.text)
+    if text and account_refused(text):
+        return refused_account(text, res.status_code)
+    said = f': "{text}"' if text else ""
+    return DirectoryUnavailable(
+        f"LianaMailer gave an answer that is not JSON (HTTP {res.status_code}){said}. "
+        "Try again later; if it keeps happening, check the LianaMailer API settings."
+    )
 
 
 def signature(secret: str, method: str, md5: str, date: str, body: str, path: str) -> str:
@@ -114,13 +162,18 @@ class LianaMailerDirectory:
             raise ContactNotFound(contact_id)
         try:
             answer: Any = res.json()
-        except ValueError as error:
-            raise DirectoryUnavailable("LianaMailer gave an unexpected answer.") from error
-        return _email(answer, contact_id)
+        except ValueError:
+            raise unreadable(res, "getRecipient") from None
+        return _email(answer, contact_id, res.status_code)
 
 
-def _email(answer: Any, contact_id: str) -> str:
-    """The address in a getRecipient answer. Raises ContactNotFound."""
+def _email(answer: Any, contact_id: str, status: int = 200) -> str:
+    """The address in a getRecipient answer. Raises ContactNotFound, or
+    DirectoryNotSetUp when the answer says the API account is not accepted."""
+    if isinstance(answer, dict) and answer.get("succeed") is False:
+        message = excerpt(str(answer.get("message") or ""))
+        if message and account_refused(message):
+            raise refused_account(message, status)
     if not isinstance(answer, dict) or answer.get("succeed") is False:
         raise ContactNotFound(contact_id)
     result = answer.get("result")

@@ -167,3 +167,61 @@ def test_the_demo_lianamailer_is_refused_outside_local_development():
         assert isinstance(directory, NotSetUp)
         with pytest.raises(DirectoryNotSetUp, match="only works in local development"):
             directory.email_for("4084399")
+
+
+# December 2026: LianaMailer answered getRecipient with a short text, "Invalid
+# customer", instead of JSON, and every lookup failed as "an unexpected answer".
+
+
+def test_invalid_customer_is_a_setting_to_fix_with_the_status_and_the_text():
+    d, _ = directory(lambda request: httpx.Response(200, text="Invalid customer"))
+    with pytest.raises(DirectoryNotSetUp) as error:
+        d.email_for("4084409")
+    message = str(error.value)
+    assert 'does not accept the API account: "Invalid customer" (HTTP 200)' in message
+    assert "LIANAMAILER_API_USER" in message and "LIANAMAILER_API_REALM" in message
+
+
+def test_invalid_customer_as_json_is_not_a_contact_that_was_not_found():
+    answer = {"succeed": False, "message": "Invalid customer"}
+    d, _ = directory(lambda request: httpx.Response(200, json=answer))
+    with pytest.raises(DirectoryNotSetUp, match="Invalid customer"):
+        d.email_for("4084409")
+
+
+@pytest.mark.parametrize(
+    ("answer", "shown"),
+    [
+        (httpx.Response(400, text="Bad request"), 'not JSON (HTTP 400): "Bad request"'),
+        # A page is not shown: it is markup, not a message.
+        (httpx.Response(200, text="<html><body>Login</body></html>"), "not JSON (HTTP 200). "),
+        # Nor a text with an address in it.
+        (httpx.Response(200, text="No test.anna@example.com"), "not JSON (HTTP 200). "),
+        (httpx.Response(200, text=""), "not JSON (HTTP 200). "),
+    ],
+)
+def test_any_other_answer_that_is_not_json_says_so_and_can_be_retried(answer, shown):
+    d, _ = directory(lambda request: answer)
+    with pytest.raises(DirectoryUnavailable) as error:
+        d.email_for("4084409")
+    assert shown in str(error.value)
+    assert "@" not in str(error.value) and "<" not in str(error.value)
+
+
+def test_a_timeout_is_temporary():
+    def slow(request):
+        raise httpx.ReadTimeout("slow", request=request)
+
+    d, _ = directory(slow)
+    with pytest.raises(DirectoryUnavailable, match="Could not reach LianaMailer"):
+        d.email_for("4084409")
+
+
+def test_the_excerpt_is_one_short_line_without_addresses_or_markup():
+    from liana_connector.adapters.lianamailer.directory import excerpt
+
+    assert excerpt("  Invalid customer \nmore") == "Invalid customer"
+    assert excerpt("x" * 200) == "x" * 80
+    assert excerpt("mail test.anna@example.com") == ""
+    assert excerpt("<!doctype html>") == ""
+    assert excerpt("   ") == ""
