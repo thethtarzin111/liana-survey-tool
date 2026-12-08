@@ -11,7 +11,14 @@ from fastapi.responses import StreamingResponse
 from liana_survey_shared.web.db import TenantDB, tenant_db
 
 from . import domain, repo
-from .schemas import PerformanceRow, ResponseDetail, ResponsesPage, SurveyOverview
+from .schemas import (
+    ContactStatus,
+    ContactStatusChange,
+    PerformanceRow,
+    ResponseDetail,
+    ResponsesPage,
+    SurveyOverview,
+)
 
 router = APIRouter(prefix="/api/v1/results", tags=["results"])
 
@@ -83,6 +90,10 @@ Group = Annotated[
         "who asked to be contacted)"
     ),
 ]
+Status = Annotated[
+    ContactStatus | None,
+    Query(description="Only the contact requests in this status (implies group=contact)"),
+]
 
 
 @router.get("/{survey_id}/overview", response_model=SurveyOverview)
@@ -106,6 +117,7 @@ def survey_responses(
     segment: SegmentQuery = "all",
     q: Search = None,
     group: Group = None,
+    status: Status = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
     db: TenantDB = Depends(tenant_db),
@@ -115,8 +127,9 @@ def survey_responses(
     with db() as conn:
         stored, labels = resolve_scope(conn, survey_id, segment)
         values = resolve_group(conn, survey_id, group)
+        contact = group == domain.CONTACT_GROUP or status is not None
         total, rows = repo.responses(
-            conn, survey_id, stored, q, values, limit, offset, group == domain.CONTACT_GROUP
+            conn, survey_id, stored, q, values, limit, offset, contact, status
         )
     return {"total": total, "rows": [domain.response_row(row, labels) for row in rows]}
 
@@ -127,15 +140,15 @@ def survey_responses_csv(
     segment: SegmentQuery = "all",
     q: Search = None,
     group: Group = None,
+    status: Status = None,
     db: TenantDB = Depends(tenant_db),
 ) -> StreamingResponse:
     """Every matching response as CSV: ID, Received, Segment and one column per question."""
     with db() as conn:
         stored, labels = resolve_scope(conn, survey_id, segment)
         values = resolve_group(conn, survey_id, group)
-        questions, rows = repo.responses_export(
-            conn, survey_id, stored, q, values, group == domain.CONTACT_GROUP
-        )
+        contact = group == domain.CONTACT_GROUP or status is not None
+        questions, rows = repo.responses_export(conn, survey_id, stored, q, values, contact, status)
     lines = domain.csv_rows(questions, rows, labels)
 
     def stream() -> Iterator[str]:
@@ -160,3 +173,20 @@ def survey_response(survey_id: UUID, response_id: UUID, db: TenantDB = Depends(t
     if detail is None:
         raise HTTPException(404, "Response not found")
     return domain.response_detail(detail, labels)
+
+
+@router.patch(
+    "/{survey_id}/responses/{response_id}/contact-status", response_model=ContactStatusChange
+)
+def set_contact_status(
+    survey_id: UUID,
+    response_id: UUID,
+    change: ContactStatusChange,
+    db: TenantDB = Depends(tenant_db),
+) -> dict:
+    """Mark a reader's "Contact me" request new, contacted or done. 404 when the response
+    has no contact request."""
+    with db() as conn:
+        if not repo.set_contact_status(conn, survey_id, response_id, change.status):
+            raise HTTPException(404, "Contact request not found")
+    return {"status": change.status}

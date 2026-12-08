@@ -181,6 +181,7 @@ def test_rows_newest_first_with_masking(survey):
         # It has a contact id, but did not ask to be contacted: stays anonymised.
         "contact_requested": False,
         "contact": None,
+        "contact_status": None,
     }
     by_id = {row["id"]: row for row in body["rows"]}
     second = by_id[str(made[1])]
@@ -487,3 +488,61 @@ def test_asked_to_be_contacted_shows_only_those_readers_with_their_address(surve
     assert detail(survey_id, made[0]).json()["contact"] is None
     # The CSV follows the filter.
     assert len(export(survey_id, group="contact").text.splitlines()) == 3  # header, 2 rows
+
+
+def set_status(survey_id, response_id, status):
+    return TestClient(app).patch(
+        f"/api/v1/results/{survey_id}/responses/{response_id}/contact-status",
+        json={"status": status},
+        headers=HEADERS,
+    )
+
+
+@pytest.mark.db
+@needs_db
+def test_contact_request_status_new_contacted_done(survey):
+    survey_id, made = survey
+    with tenant_connection(DEMO_TENANT) as conn:
+        for i, ref in ((1, "4084401"), (5, "4084405")):
+            conn.execute(
+                """update responses set contact_requested = true, contact_requested_at = now(),
+                          contact_ref = %s where id = %s""",
+                (ref, made[i]),
+            )
+            conn.execute(
+                """insert into contact_requests (tenant_id, survey_id, response_id, contact_ref)
+                   values (%s, %s, %s, %s)""",
+                (DEMO_TENANT, survey_id, made[i], ref),
+            )
+
+    def statuses(**params):
+        rows = responses(survey_id, **params).json()["rows"]
+        return [(r["id"], r["contact_status"]) for r in rows]
+
+    # A new request starts as "new"; readers who did not ask have no status.
+    assert statuses(group="contact") == [(str(made[5]), "new"), (str(made[1]), "new")]
+    assert {s for i, s in statuses() if i not in (str(made[1]), str(made[5]))} == {None}
+
+    assert set_status(survey_id, made[1], "contacted").json() == {"status": "contacted"}
+    assert detail(survey_id, made[1]).json()["contact_status"] == "contacted"
+    assert set_status(survey_id, made[5], "done").status_code == 200
+
+    # The status filter keeps only those requests, in the list and in the CSV.
+    assert statuses(status="contacted") == [(str(made[1]), "contacted")]
+    assert statuses(group="contact", status="done") == [(str(made[5]), "done")]
+    assert statuses(status="new") == []
+    assert len(export(survey_id, status="done").text.splitlines()) == 2  # header, 1 row
+
+    # Back to new is allowed: a status is a note for the team, not a one-way step.
+    assert set_status(survey_id, made[5], "new").status_code == 200
+    assert statuses(status="new") == [(str(made[5]), "new")]
+
+
+@pytest.mark.db
+@needs_db
+def test_contact_status_refuses_unknown_values_and_answers_without_a_request(survey):
+    survey_id, made = survey
+    assert set_status(survey_id, made[0], "done").status_code == 404  # did not ask
+    assert set_status(survey_id, uuid4(), "done").status_code == 404
+    assert set_status(survey_id, made[0], "archived").status_code == 422
+    assert responses(survey_id, status="archived").status_code == 422

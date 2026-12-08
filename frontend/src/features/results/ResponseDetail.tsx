@@ -4,6 +4,7 @@ import { api, type ResponseDetail as Detail } from '../../api/client';
 import { IconButton, Tag, icons } from '../../components/ui';
 import { THUMBS_LABEL } from './groups';
 import { dayDate } from './format';
+import { contactStatusLabel } from './ContactStatusSelect';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -93,6 +94,7 @@ export function ResponseDetail({ surveyId, responseId, returnTo, onClose }: Prop
             {detail?.contact_requested ? (
               <p className="response-panel-meta">
                 <Tag>Contact me</Tag> {detail.contact ?? ''}
+                {detail.contact_status ? ` · ${contactStatusLabel(detail.contact_status)}` : ''}
               </p>
             ) : null}
           </div>

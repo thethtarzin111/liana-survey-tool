@@ -227,6 +227,8 @@ with picked as (
 ), base as (
   select r.id, r.submitted_at, r.segment,
     r.contact_requested, r.contact_ref, r.contact_email,
+    (select cr.status::text from contact_requests cr where cr.response_id = r.id)
+      as contact_status,
     (select a.value_number::integer from answers a
      where a.response_id = r.id and a.question_id = picked.scale limit 1) as answer,
     (select case when a.value_choices is not null
@@ -251,6 +253,7 @@ with picked as (
   where (%(search)s::text is null or comment ilike %(search)s)
     and (%(group)s::integer[] is null or answer = any(%(group)s))
     and (not %(contact)s or contact_requested)
+    and (%(status)s::text is null or contact_status = %(status)s)
 )
 """
 
@@ -261,9 +264,11 @@ def _filter_params(
     search: str | None,
     group: tuple[int, ...] | None,
     contact: bool = False,
+    status: str | None = None,
 ) -> dict[str, Any]:
     """The parameters of `_FILTERED`. `search` is a plain string: its LIKE characters are
-    escaped here. `contact` keeps only the readers who asked to be contacted."""
+    escaped here. `contact` keeps only the readers who asked to be contacted, `status`
+    only the contact requests in that status (new, contacted or done)."""
     pattern = None
     if search:
         escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -275,6 +280,7 @@ def _filter_params(
         "search": pattern,
         "group": list(group) if group is not None else None,
         "contact": contact,
+        "status": status,
         "scale": list(SCALE_KINDS),
         "text": list(TEXT_KINDS),
     }
@@ -299,20 +305,21 @@ def responses(
     limit: int,
     offset: int,
     contact: bool = False,
+    status: str | None = None,
 ) -> tuple[int, list[dict[str, Any]]]:
     """The matching responses, newest first, and how many match in all.
 
     `stored` limits to those stored segments (None for no limit), `search` looks in the
-    masked comment, `group` keeps the main answers in it and `contact` only the
-    readers who asked to be contacted."""
-    params = _filter_params(survey_id, stored, search, group, contact)
+    masked comment, `group` keeps the main answers in it, `contact` only the
+    readers who asked to be contacted and `status` only their requests in that status."""
+    params = _filter_params(survey_id, stored, search, group, contact, status)
     total = conn.execute(
         _FILTERED + "select count(*)::integer as n from filtered", params
     ).fetchone()["n"]
     rows = conn.execute(
         _FILTERED
         + """select id, submitted_at, segment, answer, reason, comment, was_masked,
-                    contact_requested, contact_ref, contact_email
+                    contact_requested, contact_ref, contact_email, contact_status
              from filtered order by submitted_at desc, id desc
              limit %(limit)s offset %(offset)s""",
         {**params, "limit": limit, "offset": offset},
@@ -325,7 +332,9 @@ def response_detail(
 ) -> dict[str, Any] | None:
     """One response with every question of its survey in order (text masked), or None."""
     response = conn.execute(
-        """select id, submitted_at, segment, contact_requested, contact_ref, contact_email
+        """select id, submitted_at, segment, contact_requested, contact_ref, contact_email,
+                  (select cr.status::text from contact_requests cr
+                   where cr.response_id = responses.id) as contact_status
            from responses where id = %s and survey_id = %s""",
         (response_id, survey_id),
     ).fetchone()
@@ -350,6 +359,7 @@ def responses_export(
     search: str | None,
     group: tuple[int, ...] | None,
     contact: bool = False,
+    status: str | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """The questions in order, and every matching response (newest first) with its masked
     answers in `answers`, a dict by question id."""
@@ -359,7 +369,7 @@ def responses_export(
     rows = conn.execute(
         _FILTERED
         + "select id, submitted_at, segment from filtered order by submitted_at desc, id desc",
-        _filter_params(survey_id, stored, search, group, contact),
+        _filter_params(survey_id, stored, search, group, contact, status),
     ).fetchall()
     by_response: dict[UUID, dict[UUID, dict[str, Any]]] = {row["id"]: {} for row in rows}
     for answer in conn.execute(
@@ -372,3 +382,16 @@ def responses_export(
     for row in rows:
         row["answers"] = by_response[row["id"]]
     return questions, rows
+
+
+def set_contact_status(
+    conn: psycopg.Connection, survey_id: UUID, response_id: UUID, status: str
+) -> bool:
+    """Set the status of a response's contact request. False when the response has none
+    (or is not in this survey)."""
+    row = conn.execute(
+        """update contact_requests set status = %s::contact_request_status
+           where response_id = %s and survey_id = %s returning id""",
+        (status, response_id, survey_id),
+    ).fetchone()
+    return row is not None

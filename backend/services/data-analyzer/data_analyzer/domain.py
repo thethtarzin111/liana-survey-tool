@@ -310,6 +310,12 @@ def display_id(response_id: UUID) -> str:
 CONTACT_GROUP = "contact"
 
 
+def contact_status(row: dict[str, Any]) -> str | None:
+    """Where the team is with a "Contact me" request: new, contacted or done. None for
+    a reader who did not ask, and for one who can't be reached (no request was made)."""
+    return row.get("contact_status") if row.get("contact_requested") else None
+
+
 def contact_of(row: dict[str, Any]) -> str | None:
     """How to reach a reader who asked to be contacted: their email address, or their
     LianaMailer contact id until the address has been looked up. None for everyone
@@ -337,6 +343,7 @@ def response_row(row: dict[str, Any], labels: dict[str, str]) -> dict[str, Any]:
         "segment_label": labels.get(row["segment"]),
         "contact_requested": bool(row.get("contact_requested")),
         "contact": contact_of(row),
+        "contact_status": contact_status(row),
     }
 
 
@@ -370,6 +377,7 @@ def response_detail(detail: dict[str, Any], labels: dict[str, str]) -> dict[str,
         "segment_label": labels.get(detail["segment"]),
         "contact_requested": bool(detail.get("contact_requested")),
         "contact": contact_of(detail),
+        "contact_status": contact_status(detail),
         "answers": answers,
     }
 

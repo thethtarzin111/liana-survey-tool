@@ -85,6 +85,10 @@ class SurveyOverview(BaseModel):
     by_segment: list[OverviewSegmentScore]
 
 
+#: Where the team is with a "Contact me" request.
+ContactStatus = Literal["new", "contacted", "done"]
+
+
 class ResponseRow(BaseModel):
     id: UUID
     display_id: str
@@ -99,6 +103,8 @@ class ResponseRow(BaseModel):
     #: Only for those readers: their email address (or LianaMailer contact id until
     #: it is looked up). Everyone else stays anonymised.
     contact: str | None = None
+    #: The status of their contact request; None for everyone else.
+    contact_status: ContactStatus | None = None
 
 
 class ResponsesPage(BaseModel):
@@ -120,4 +126,9 @@ class ResponseDetail(BaseModel):
     segment_label: str | None
     contact_requested: bool = False
     contact: str | None = None
+    contact_status: ContactStatus | None = None
     answers: list[ResponseAnswer]
+
+
+class ContactStatusChange(BaseModel):
+    status: ContactStatus

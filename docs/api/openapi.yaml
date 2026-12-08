@@ -1035,6 +1035,13 @@ paths:
             NPS: detractors, passives, promoters. Rating: low (1-2), neutral (3), high (4-5).
             Any survey: contact, the readers who asked to be contacted ("Asked to be contacted").
           schema: { type: string }
+        - name: status
+          in: query
+          required: false
+          description: >-
+            Only the contact requests in this status: new, contacted or done. Implies
+            group=contact.
+          schema: { type: string, enum: [new, contacted, done] }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
         - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
       responses:
@@ -1045,16 +1052,17 @@ paths:
               schema: { $ref: '#/components/schemas/ResponsesPage' }
         '400': { description: 'Segment not available: unknown, too small to show, or segments are off' }
         '404': { description: Survey not found }
-        '422': { description: Unknown answer group for this survey, limit or offset out of range, or survey_id is not a UUID }
+        '422': { description: Unknown answer group or status, limit or offset out of range, or survey_id is not a UUID }
   /api/v1/results/{survey_id}/responses.csv:
     get:
       tags: [results]
       summary: Export the matching responses as CSV
       description: >-
         All matching responses (not one page), newest first, with the same filters and masking as
-        the list. Columns are ID, Received (Europe/Helsinki), Segment and one per question in
-        question order. Multiple choices are joined with "; ". Text starting with =, +, - or @ gets
-        a leading apostrophe so a spreadsheet does not run it. Segment is empty when segments are off.
+        the list. Columns are ID, Received (Europe/Helsinki), Audience (the link segment) and one
+        per question in question order. Multiple choices are joined with "; ". Text starting with
+        =, +, - or @ gets a leading apostrophe so a spreadsheet does not run it. Audience is empty
+        when segments are off.
       parameters:
         - { name: survey_id, in: path, required: true, schema: { type: string, format: uuid } }
         - name: segment
@@ -1075,6 +1083,13 @@ paths:
             NPS: detractors, passives, promoters. Rating: low (1-2), neutral (3), high (4-5).
             Any survey: contact, the readers who asked to be contacted ("Asked to be contacted").
           schema: { type: string }
+        - name: status
+          in: query
+          required: false
+          description: >-
+            Only the contact requests in this status: new, contacted or done. Implies
+            group=contact.
+          schema: { type: string, enum: [new, contacted, done] }
       responses:
         '200':
           description: The CSV file
@@ -1083,7 +1098,7 @@ paths:
               schema: { type: string }
         '400': { description: 'Segment not available: unknown, too small to show, or segments are off' }
         '404': { description: Survey not found }
-        '422': { description: Unknown answer group for this survey, or survey_id is not a UUID }
+        '422': { description: Unknown answer group or status, or survey_id is not a UUID }
   /api/v1/results/{survey_id}/responses/{response_id}:
     get:
       tags: [results]
@@ -1100,6 +1115,29 @@ paths:
               schema: { $ref: '#/components/schemas/ResponseDetail' }
         '404': { description: Survey or response not found }
         '422': { description: An id is not a UUID }
+  /api/v1/results/{survey_id}/responses/{response_id}/contact-status:
+    patch:
+      tags: [results]
+      summary: Set the status of a reader's "Contact me" request
+      description: >-
+        Where the team is with the request: new (the default), contacted or done. Any status
+        can be set at any time, including back to new.
+      parameters:
+        - { name: survey_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: response_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContactStatusChange' }
+      responses:
+        '200':
+          description: The saved status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContactStatusChange' }
+        '404': { description: The response has no contact request, or is not in this survey }
+        '422': { description: Unknown status, or an id is not a UUID }
   /r/{link_token}:
     get:
       tags: [respondent]
@@ -1616,7 +1654,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, display_id, submitted_at, answer, reason, comment, masked, segment_label, contact_requested, contact]
+            required: [id, display_id, submitted_at, answer, reason, comment, masked, segment_label, contact_requested, contact, contact_status]
             properties:
               id: { type: string, format: uuid }
               display_id: { type: string, example: R-5337A1 }
@@ -1628,15 +1666,22 @@ components:
               segment_label: { type: [string, 'null'], description: Null when segments are off }
               contact_requested: { type: boolean, description: The reader ticked "Contact me" }
               contact: { type: [string, 'null'], description: 'Only when contact_requested: the email address, or "LianaMailer contact <id>" until it is looked up. Null for everyone else (anonymised)' }
+              contact_status: { type: [string, 'null'], enum: [new, contacted, done, null], description: The status of the contact request. Null for readers who did not ask }
+    ContactStatusChange:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [new, contacted, done] }
     ResponseDetail:
       type: object
-      required: [display_id, submitted_at, segment_label, contact_requested, contact, answers]
+      required: [display_id, submitted_at, segment_label, contact_requested, contact, contact_status, answers]
       properties:
         display_id: { type: string }
         submitted_at: { type: string, format: date-time }
         segment_label: { type: [string, 'null'] }
         contact_requested: { type: boolean }
         contact: { type: [string, 'null'], description: As in the responses list }
+        contact_status: { type: [string, 'null'], enum: [new, contacted, done, null], description: As in the responses list }
         answers:
           type: array
           items:
