@@ -44,9 +44,19 @@ After you sign in, the front page shows how your surveys are doing:
 - **Latest results**: the newest scores, with a link to each survey's results.
 - **Survey performance**: each survey's channel, responses, response rate and main
   result. It refreshes by itself every 30 seconds while the page is open.
-- **Recent news** and **Get inspired**: ideas and templates to start from.
+- **Recent news** and **Get inspired**: ideas and templates to start from. They are off
+  by default; turn on **News and inspiration** in **Settings**.
 
-Use the sidebar to move between **Surveys**, **Templates**, **Results**, **Integrations**
-and **Settings**.
+Use the sidebar to move between **Create survey**, **Surveys**, **Templates**,
+**Results**, **Integrations**, **Support** and **Settings**.
+
+## Help inside LianaSurvey
+
+- **Getting-started tour**: opens on your first visit to the front page and points at
+  each part of the sidebar.
+- **Page tips**: the first time you open **Create survey**, the survey editor and a
+  live survey's page, tips point at the buttons you need there. Select the ⓘ next to the
+  page title to see them again.
+- **Support**: lists every tip, and **Open the tour** shows the tour again.
 
 Next: [Creating surveys](creating-surveys.md).

@@ -1,6 +1,6 @@
-# Data model (draft)
+# Data model
 
-Defined in `backend/db/migrations/20261115000000_initial_schema.sql`. Every table has
+Defined in the SQL migrations in `backend/db/migrations/` (the first is `20261115000000_initial_schema.sql`). Every table has
 `tenant_id` with row-level security; built-in templates have `tenant_id = null`
 and are visible to everyone.
 
@@ -23,6 +23,10 @@ and are visible to everyone.
 | `survey_links` | Public link token → survey and organisation | Lets the respondent service find a survey's tenant without a login, then read it with row-level security; anyone may look a token up, only the survey's own organisation may add one |
 | `survey_logos` | One survey's logo | PNG/JPEG/SVG/WebP up to 1 MB as `bytea` (no file storage needed for the demo); checked in `surveys/branding.py` |
 | `templates` | Ready-made surveys | `tenant_id` null = built-in (from migration `20261117090000`); `questions` JSON list, `thank_you`, `sort_order`, `featured` (Templates page card); `{organisation}` in text becomes the organisation's name. Organisations save their own (`tenant_id` set) from a survey; only they see, rename or delete them, and built-in ones are read-only (policies from migration `20261118220000`) |
+| `survey_channel_views` | How often each channel's link was opened | One row per survey and channel (`email`/`link`/`qr`): `view_count`, `updated_at`. Written by the respondent service; survey performance uses it for the response rate |
+| `response_notifications` | "New responses" emails already sent | One row per survey: `last_sent_at`, `notified_count`. The worker's sweep (`due_response_digests`) uses it to send at most one summary an hour |
+| `integrations` | An organisation's connection to LianaAutomation | One per organisation and `provider` (`liana_automation`): `host`, `client_id`, the secret encrypted (`secret_encrypted`, with `secret_hint`, its last 4 characters, for display), `channel_id`/`channel_name`, `settings` (what to send), `status` (`disconnected`/`connected`/`error`), `last_error` |
+| `integration_events` | The sync log: every event sent or to be sent to LianaAutomation | `verb`, `payload` (with the LianaMailer contact id, never an email address: the address is added only when it is sent), `status` (`pending`/`sent`/`retrying`/`failed`/`skipped`), `attempts`, `last_error`, `liana_response` (addresses hidden), `contact_hint` ("te…@example.com"), `test`, `sent_at` |
 
 ## Open questions
 - Response rate needs the number of recipients. Does that come from LianaMailer

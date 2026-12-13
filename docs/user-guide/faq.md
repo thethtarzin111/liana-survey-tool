@@ -19,10 +19,13 @@ does not get that number from LianaMailer yet.
 No. They keep their standard scales, so results stay comparable.
 
 **Can I send a survey through LianaMailer from LianaSurvey?**
-Not yet. Copy the newsletter snippet into your newsletter in LianaMailer. See
-[Sharing surveys](sharing-surveys.md).
+Partly. LianaSurvey makes the send list in LianaMailer, leaving out contacts who already
+got the survey or were surveyed recently, and you send the newsletter with the snippet
+to that list in LianaMailer. See [Sharing surveys](sharing-surveys.md).
 
 **Is the survey available in Finnish or Swedish?**
-The interface is in English for now.
+The pages readers see, yes: choose **Survey language** (English, Finnish or Swedish) in
+the survey's settings. Your own questions stay as you wrote them. LianaSurvey's own
+screens are in English for now.
 
 Back to the [user guide](README.md).

@@ -34,7 +34,7 @@ answers and integration events, and one Liana connector for all Liana products.
                                            ▼ (identified answers, "Contact me")
                                  ┌──────────────────┐   ┌────────────────────┐
                                  │ liana-connector  │──▶│ LianaAutomation    │
-                                 │ OAuth 2.0, retry,│   │ LianaMailer (later)│
+                                 │ OAuth 2.0, retry,│   │ LianaMailer        │
                                  │ back-off         │   └────────────────────┘
                                  └──────────────────┘
 ```
@@ -58,7 +58,7 @@ RabbitMQ instance. `npm run dev` starts the native development stack.
 | Survey DB (tenant_id + row-level security) | `backend/db/migrations` (PostgreSQL) | R05 |
 | "respondent DB" | The respondent tables in the same Survey DB: `responses`, `answers`, `contact_requests` | R01, R05 |
 | answers queue / integration queue | `survey.answers` / `survey.liana-events` in `liana_survey_shared/queues.py` | R01, R08 |
-| Sending survey queue → LianaMailer API | Not built: the report plans it once LianaMailer's API docs arrive. Until then links go out by the HTML snippet, public link and QR code (R06, R07). | R06 |
+| Sending survey queue → LianaMailer API | Partly built: the connector reads the organisation's LianaMailer lists and makes a send list per survey that leaves out contacts surveyed recently ("Send through LianaMailer", `docs/integrations.md`). The marketer sends the newsletter to that list in LianaMailer; sending through the API (`deliveries/batch-send`) is not built. Links reach readers by the HTML snippet, public link and QR code (R06, R07). | R06 |
 
 Shared Python code lives in `backend/packages/shared-py`: settings, database access
 with tenant isolation, queue message formats, and FastAPI helpers for the
@@ -73,10 +73,11 @@ second database. Each service only touches its own tables:
 
 | Service | Writes | Reads |
 |---|---|---|
-| survey-manager | `surveys`, `questions`, `templates` | the same |
-| respondent | nothing (answers go to the queue) | `surveys`, `questions` (to show the survey) |
+| survey-manager | `surveys`, `questions`, `templates`, `survey_logos`, `survey_links` | the same |
+| respondent | `survey_channel_views` (link opens per channel, for the response rate); answers go to the queue | `survey_links`, `surveys`, `questions` (to show the survey) |
 | worker | `responses`, `answers`, `contact_requests`, `survey_aggregates`, `response_notifications` | `questions`, `surveys`, `users` (owner of a survey, for "new responses" emails) |
-| data-analyzer | nothing | `survey_aggregates`, `answers`, `contact_requests` |
+| data-analyzer | `audience_segments`, `audience_segment_members` (Segment builder), the status of `contact_requests` | `survey_aggregates`, `responses`, `answers`, `contact_requests`, `survey_channel_views` |
+| liana-connector | `integrations`, `integration_events` (sync log), `lianamailer_contacts`, `lianamailer_send_lists`, `survey_invitations`, `survey_contact_rules`, sent segment members, a contact request's looked-up `responses.contact_email` | `responses`, `surveys`, `audience_segments` |
 
 A second database would mean keeping two copies of survey data in sync, which
 the demo does not need. If needed later, each service can get its own
@@ -106,7 +107,7 @@ by the development launcher.
 | Queue | From → to | Message |
 |---|---|---|
 | `survey.answers` (answers queue) | respondent → worker | `AnswerSubmitted` |
-| `survey.liana-events` (integration queue) | data-analyzer, worker → liana-connector | `ContactRequested`, `NewResponsesDigest`, identified answers |
+| `survey.liana-events` (integration queue) | worker → liana-connector | `ContactRequested`, `NewResponsesDigest`, `AnswerRecorded` (identified answers) |
 | `survey.dead-letter` | any → people | messages that failed |
 
 Because a newsletter can bring thousands of clicks at once, the respondent
@@ -119,6 +120,4 @@ worker saves answers at its own pace. The two scale independently.
 - [0002 Three processes instead of five services](decisions/0002-three-processes.md) (replaced by 0004)
 - [0003 Dev-auth stub, no login screen](decisions/0003-dev-auth-stub.md)
 - [0004 Separate services and an API gateway, as in the report](decisions/0004-services-and-gateway.md)
-
-The native runtime replaces the former container configuration; see
-[0005 Native development runtime](decisions/0005-native-development.md).
+- [0005 Native development runtime](decisions/0005-native-development.md) (replaces the former container configuration)

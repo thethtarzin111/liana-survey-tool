@@ -7,24 +7,32 @@ few minutes.
 
 1. Go to **Templates** in the sidebar.
 2. Pick a template, for example **Newsletter feedback**, **Member NPS**, **Course
-   satisfaction**, **Event feedback** or **Quick poll**. Your organisation's own templates
-   are listed there too.
-3. In **Build your survey**, give the survey a title. Add a description and branding if
-   you want.
-4. In **Edit and preview**, check the questions, the thank-you message and the reader
-   options. The preview beside the editor shows what readers will see.
-5. Select **Publish**. The survey's page then shows how to share it.
+   satisfaction**, **Event feedback** or **Quick poll**, and select **Use template**.
+   Your organisation's own templates are listed there too.
+3. The survey opens as a draft:
+   - Thumbs, NPS and CSAT templates open in **Edit and preview**. Check the name, the
+     title readers see, the question, the answers and reasons, the thank-you message,
+     the reader options and the brand. The preview beside the editor shows each screen
+     readers will see.
+   - Custom templates, such as **Quick poll**, open in **Build your survey**, where you
+     edit each question.
+4. Select **Save as draft** as you go, and **Publish** when the survey is ready. The
+   survey's page then shows how to share it.
+
+You can also start from **Create survey**: choose **Thumbs rating**, **NPS survey** or
+**CSAT survey**, pick one of its templates under **Pick a template**, and select
+**Continue to edit and preview**.
 
 Keep surveys short: one rating question with an optional follow-up gets the most answers.
 The builder warns you when a survey has more than five questions.
 
 ## From scratch
 
-1. Go to **Surveys** and select **Create survey**.
-2. Under **What do you want to find out?**, choose a survey type: thumbs rating, NPS,
-   CSAT, or a custom survey.
-3. Give the survey a title, then add your questions. Choose an **Answer type** for each
-   and tick **Required** if readers must answer it.
+1. Select **Create survey** at the top of the sidebar.
+2. Under **What do you want to find out?**, choose **Start from scratch**. A draft is
+   saved right away.
+3. In **Build your survey**, give the survey a title, then add your questions. Choose an
+   **Answer type** for each and tick **Required** if readers must answer it.
 4. Check the preview, then select **Publish**.
 
 Until you publish, the survey is saved as a draft that you can come back to.
@@ -63,8 +71,8 @@ answer:
 
 ## Branding and your own templates
 
-- In **Build your survey**, open **Branding** to add your logo and brand colour. The
-  answer pages use them.
+- Add your logo and brand colour under **Brand** in **Edit and preview**, or **Branding**
+  in **Build your survey**. The answer pages use them.
 - When a survey works well, save it as a template. It appears on the **Templates** page
   for everyone in your organisation, with its branding. You can rename it later.
 

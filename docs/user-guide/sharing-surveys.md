@@ -26,17 +26,42 @@ How newsletter answers are counted:
   reader so. See [Privacy and data](privacy.md).
 - The snippet is plain table-based HTML with no JavaScript, made for email clients.
 
-## Public link, QR code and website embed
+## Send through LianaMailer
+
+LianaSurvey can make the LianaMailer list you send the newsletter to, without the
+contacts who already got this survey or were surveyed recently.
+
+1. On the published survey, find **Send through LianaMailer**.
+2. Choose one of your LianaMailer lists and select **Check who gets it**. The card says
+   how many contacts are left out and why, for example because they got this survey
+   already.
+3. Select **Make send list in LianaMailer**. A new list with the remaining contacts
+   appears in LianaMailer.
+4. In LianaMailer, send the newsletter with the survey snippet to that list.
+
+The card lists the survey's send lists with how many contacts were asked and how many
+answered. **Not sent? Forget it** removes a list you never used, so its contacts count
+as not asked again.
+
+- The **rest period** (30 days by default) keeps a contact off new send lists for that
+  many days after any survey. Change it under **Integrations** › **LianaMailer**.
+- **Find a contact's surveys** on the same card shows which surveys one contact was
+  asked.
+- Sending the newsletter itself still happens in LianaMailer.
+
+## Public link and QR code
 
 Use these to reach people outside your newsletter: social media, printed material,
-events or your own website.
+events or a link on your own website.
 
-1. Open the published survey, or go to **Integrations** › **Share outside email**.
-2. Select **Copy link** for the **Public link**, use the QR code, or copy the
-   **Website embed** code.
+1. Open the published survey and find **Share outside email**.
+2. Select **Copy link** for the **Public link**, or **Download QR code**.
 
 Answers from these channels are anonymous unless the reader ticks **Contact me** and
 leaves an email address.
+
+A website embed (the survey inside your own page) is planned but not built yet. Until
+then, link to the public link from your site.
 
 ## Survey settings
 

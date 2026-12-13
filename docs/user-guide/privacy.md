@@ -4,7 +4,7 @@
 
 | Channel | Answer |
 |---|---|
-| Public link, QR code, website embed | Anonymous. Only a random visit key is kept. |
+| Public link, QR code | Anonymous. Only a random visit key is kept. |
 | LianaMailer newsletter | Linked to the reader's LianaMailer contact. The answer page tells the reader so. |
 | Any channel, with "Contact me" | The reader's email address is kept with that answer. |
 

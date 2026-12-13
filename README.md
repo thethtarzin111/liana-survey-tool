@@ -8,9 +8,11 @@ start a LianaAutomation flow.
 
 **Using LianaSurvey?** Read the [user guide](docs/user-guide/README.md).
 
-> **Status:** scaffolding only. Every page and service exists and starts, but
-> features are built one issue at a time. Uses demo data only
-> (Example Members Association, Anna Virtanen).
+> **Status:** working prototype. Creating, sharing (LianaMailer snippet, public link, QR
+> code, LianaMailer send lists), results and the LianaAutomation connection
+> all work. Login is a demo stub until Liana's own login is connected. Uses demo
+> data only (Example Members Association and LUT Students). What is still open:
+> [`docs/handoff.md`](docs/handoff.md).
 
 ## Run it
 
@@ -64,9 +66,7 @@ Survey API documentation is available at http://localhost:8000/docs.
 
 The local gateway runs the existing service apps in one Python process. It uses
 the demo identity and is for local development only. Production authentication,
-TLS and rate limiting must be configured separately. It does not add features
-missing from the scaffold (for example, the results and respondent endpoints
-are still placeholders).
+TLS and rate limiting must be configured separately.
 
 Answers work without RabbitMQ locally: the local gateway hands each answer
 straight to the worker's save code in the same process (the same code the worker
@@ -147,12 +147,13 @@ the commands from the `Makefile` by hand. CI uses the same native tools and Make
 
 | Folder | What |
 |---|---|
+| `scripts/` | `npm run dev` / `npm install` entry points for the repository root |
 | `frontend/` | React + TypeScript admin app (one folder per sidebar item in `src/features/`) |
 | `backend/scripts/` | Native launcher and development API gateway (demo identity) |
 | `backend/services/survey-manager/` | FastAPI: surveys, questions, templates, publishing, links |
 | `backend/services/respondent/` | FastAPI: public answer path (verify link, queue answer, thank-you page) |
-| `backend/services/data-analyzer/` | FastAPI: NPS/CSAT results; sends contact requests to the integration queue |
-| `backend/services/worker/` | Saves answers from the queue and updates totals |
+| `backend/services/data-analyzer/` | FastAPI: results (NPS/CSAT, responses, CSV, comment insights, segment builder) |
+| `backend/services/worker/` | Saves answers from the queue, updates totals, queues events for the Liana connector |
 | `backend/services/liana-connector/` | The only part that talks to Liana products (ports and adapters) |
 | `backend/packages/shared-py/` | Settings, tenant-safe DB access, queue message formats, FastAPI helpers |
 | `backend/db/` | Plain SQL migrations (dbmate), demo seed data, RLS check |
@@ -161,6 +162,7 @@ the commands from the `Makefile` by hand. CI uses the same native tools and Make
 | `docs/` | Architecture, API, data model, integrations, GDPR, handoff to Liana |
 | `docs/user-guide/` | User guide for marketers using LianaSurvey |
 | `tests/e2e/` | Playwright tests against the running stack |
+| `tests/contract/` | Planned contract tests against `docs/api/openapi.yaml` (not written yet) |
 
 ## Working agreement
 
