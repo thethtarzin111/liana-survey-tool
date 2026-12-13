@@ -2,9 +2,9 @@
 
 Reads results from the Survey DB (aggregates kept by the worker), computes
 NPS and CSAT with the standard formulas, and serves them to the admin app at
-/api/v1/results through the gateway. It also sends identified answers and
-"Contact me" requests to the integration queue (survey.liana-events), which
-the Liana connector forwards to LianaAutomation.
+/api/v1/results through the gateway. It also runs the Segment builder and saves
+the status of "Contact me" requests. Identified answers and "Contact me"
+requests reach the Liana connector through the worker, not this service.
 
 Endpoints come with backlog cards #22, #15 and #50.
 """

@@ -16,12 +16,13 @@ adapters. No rewrite needed.
 | `frontend` (React + TS) | As is |
 | `backend/db/migrations` (plain SQL) | As is |
 | `docs/api/openapi.yaml` | As is: a new backend implements the same contract |
-| `tests/e2e`, `tests/contract`, `backend/db/tests` | As is: they test over HTTP / SQL |
+| `tests/e2e`, `backend/db/tests` | As is: they test over HTTP / SQL |
+| `tests/contract` | Planned, not written yet: contract tests over HTTP against `openapi.yaml` (see its README). Worth writing before a port |
 | `*/domain.py` (NPS, CSAT, survey rules) | Translate: plain code, no framework |
 | Queue message formats (`messages.py`) | Translate: they are documented contracts |
 | FastAPI routes, worker, connector | Rewrite in the new language |
 
-A port is done when the new backend passes `tests/e2e` and `tests/contract`.
+A port is done when the new backend passes `tests/e2e` (and the contract tests, once they are written).
 
 ## CI
 GitHub Actions only calls `make` targets (`make lint`, `make test`,

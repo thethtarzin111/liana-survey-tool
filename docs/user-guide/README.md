@@ -11,7 +11,7 @@ Developers: see the [README](../../README.md), [architecture](../architecture.md
 |---|---|
 | [Getting started](getting-started.md) | What LianaSurvey does, signing in, the front page |
 | [Creating surveys](creating-surveys.md) | Templates, building from scratch, question types, reader options, branding |
-| [Sharing surveys](sharing-surveys.md) | LianaMailer newsletter snippet, public link, QR code, website embed, survey settings |
+| [Sharing surveys](sharing-surveys.md) | LianaMailer newsletter snippet, send lists, public link, QR code, survey settings |
 | [Results](results.md) | Overview, responses and CSV export, comment insights |
 | [LianaAutomation](lianaautomation.md) | Connecting your account, what is sent, an example automation |
 | [Privacy and data](privacy.md) | Anonymous and identified answers, personal data, data separation |
